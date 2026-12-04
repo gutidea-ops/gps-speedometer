@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0d10">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>GPS Speedometer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a car's instrument cluster: calm, exact, readable at a glance
+   IDEA: the backlit speedo dial behind a steering wheel at night, with a road-sign warning above it
+   PICTURE: a 270° dial with a live rim needle and a huge digital readout; camera alerts carry a real UK limit roundel
+   COLOUR & TYPE: instrument black, white ticks, signal-red needle; Barlow, drawn from highway-sign lettering
+   LAYOUT: unit switch on top, alert band, dial fills the screen, trip stats, big controls at thumb height */
+:root{color-scheme:dark;--bg:#0b0d10;--panel:#14171c;--line:#262b33;--ink:#f3f3ef;--dim:#8d949e;--red:#ff3d2e;--ok:#4cd964;--warn:#ffcc00}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.num{font-family:"Barlow Semi Condensed",Barlow,sans-serif;font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-user-select:none;user-select:none}
+button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+small{font-size:.5em;color:var(--dim);font-weight:500;margin-left:.25em}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px max(4vw,16px) 0;max-width:1100px;margin:0 auto}
+.top h1{font-size:20px;font-weight:600;margin:0}
+.seg{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px}
+.seg button{border:0;background:none;min-width:68px;min-height:44px;border-radius:999px;font-weight:600;font-size:17px;color:var(--dim)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+</style>
+<header class="top">
+  <h1>Speedometer</h1>
+  <div class="seg" role="group" aria-label="Speed units">
+    <button id="u-mph" aria-pressed="true">mph</button>
+    <button id="u-kmh" aria-pressed="false">km/h</button>
+  </div>
+</header>
+
+<style>
+main{max-width:1100px;margin:0 auto;padding:10px max(4vw,16px) 28px;display:grid;gap:18px;align-items:center}
+.alert{grid-column:1/-1;width:100%;max-width:720px;margin:0 auto;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 16px 12px 12px;border-radius:18px;background:#1c1f25;border:1px solid #3a4049;transition:transform .3s}
+.alert.over{background:var(--red);border-color:var(--red);color:#fff;animation:pulse 1s ease-in-out infinite alternate}
+@keyframes pulse{to{background:#c2241a}}
+.sign{width:62px;height:62px;border-radius:50%;background:#fff;border:7px solid #e01b1b;display:grid;place-content:center;color:#111;font:700 25px/1 "Barlow Semi Condensed",sans-serif;flex:none}
+.sign.nsl{border:2px solid #111;background:linear-gradient(135deg,#fff 41%,#111 41%,#111 59%,#fff 59%);color:transparent}
+.atext{display:grid;line-height:1.25}
+.atext b{font-size:18px;font-weight:600}
+.atext span{font-size:14px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.alert.over .atext span{color:#ffe1dd}
+.aright{text-align:right;line-height:1.1}
+.aright b{display:block;font-size:30px;font-weight:700;white-space:nowrap}
+.aright span{font-size:13px;color:var(--dim);white-space:nowrap}
+.alert.over .aright span{color:#ffe1dd}
+.zone{grid-column:1/-1;width:100%;max-width:720px;margin:0 auto;display:flex;flex-wrap:wrap;gap:2px 14px;align-items:baseline;justify-content:space-between;padding:10px 16px;border-radius:14px;border:1px dashed #6b727c;font-size:15px;transition:transform .3s}
+.zone b{font-weight:600}
+.zone .num{font-size:22px}
+</style>
+<main>
+  <section class="alert" id="alert" role="alert" hidden>
+    <div class="sign" id="asign">30</div>
+    <div class="atext"><b id="atype">Fixed speed camera</b><span id="aname"></span></div>
+    <div class="aright"><b class="num" id="adist">0</b><span id="alim"></span></div>
+  </section>
+  <section class="zone" id="zone" hidden>
+    <span>Average speed zone · <b id="zname"></b></span>
+    <span>Your average <b class="num" id="zavg">0</b></span>
+  </section>
+
+  <style>
+  .cluster{position:relative;width:min(100%,520px,66vh);aspect-ratio:1;margin:0 auto;container-type:inline-size;transition:transform .3s}
+  .cluster svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+  .tick{stroke:#59606a;stroke-width:1.6}
+  .tick.maj{stroke:var(--ink);stroke-width:3}
+  .lbl{fill:#c9ccd1;font:600 15px "Barlow Semi Condensed",sans-serif;text-anchor:middle;dominant-baseline:central}
+  #arc{transition:stroke-dashoffset .6s ease-out}
+  #needle{transition:transform .6s cubic-bezier(.3,1.3,.5,1);transform-origin:150px 150px}
+  .hub{position:absolute;inset:0;display:grid;place-content:center;text-align:center;pointer-events:none}
+  #spd{font-size:clamp(64px,22vw,140px);font-size:28cqw;font-weight:700;line-height:.9;letter-spacing:-.02em;transition:color .2s}
+  #spd.over{color:var(--red)}
+  #unit{font-size:max(15px,5.5cqw);color:var(--dim);font-weight:500}
+  .status{position:absolute;left:0;right:0;bottom:6%;display:flex;justify-content:center;align-items:center;gap:8px;font-size:max(13px,3.8cqw);color:var(--dim);white-space:nowrap}
+  .dot{width:10px;height:10px;border-radius:50%;background:#454c56;flex:none}
+  .dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--red)}
+  .side{display:grid;gap:14px;width:100%;max-width:720px;margin:0 auto}
+  @media (orientation:landscape) and (max-height:560px){
+    main{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+    .cluster{width:min(100%,80vh);position:sticky;top:10px}
+  }
+  </style>
+  <section class="cluster" id="cluster" aria-label="Speed dial">
+    <svg viewBox="0 0 300 300" aria-hidden="true">
+      <defs>
+        <radialGradient id="face" cx="50%" cy="42%" r="60%">
+          <stop offset="0" stop-color="#1c2027"/><stop offset="1" stop-color="#0d0f13"/>
+        </radialGradient>
+      </defs>
+      <circle cx="150" cy="150" r="147" fill="url(#face)" stroke="#262b33" stroke-width="2"/>
+      <path id="track" fill="none" stroke="#1f242b" stroke-width="8"/>
+      <path id="arc" fill="none" stroke="#ff3d2e" stroke-width="8"/>
+      <g id="ticks"></g>
+      <g id="needle"><path d="M150 16 L153.6 62 L146.4 62 Z" fill="#ff3d2e"/></g>
+    </svg>
+    <div class="hub">
+      <div class="num" id="spd">0</div>
+      <div id="unit">mph</div>
+    </div>
+    <div class="status"><span class="dot" id="dot"></span><span id="stxt">Press Start to begin</span></div>
+  </section>
+
+  <style>
+  .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+  .stat{background:var(--panel);padding:12px 14px}
+  .stat b{display:block;font-size:clamp(24px,6.5vw,34px);font-weight:600;line-height:1.15;white-space:nowrap}
+  .stat span{font-size:13px;color:var(--dim)}
+  @media(max-width:560px),(orientation:landscape) and (max-height:560px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  .ctl{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px}
+  .ctl button{min-height:58px;border-radius:14px;border:1px solid var(--line);background:var(--panel);font-weight:600;font-size:17px}
+  #go{background:var(--ink);color:var(--bg);border-color:var(--ink);font-size:19px}
+  #go.on{background:var(--red);border-color:var(--red);color:#fff}
+  #hud[aria-pressed=true]{border-color:var(--ink);background:#22272e}
+  .msg{margin:0;padding:12px 14px;border-radius:12px;background:#2a1513;border:1px solid #5a2620;color:#ffd9d4;font-size:15px}
+  .cams{border-top:1px solid var(--line);padding-top:14px}
+  .cams h2{font-size:17px;font-weight:600;margin:0 0 10px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chips button{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--dim);font-size:15px}
+  .chips button[aria-pressed=true]{background:#22272e;color:var(--ink);border-color:#6b727c}
+  .chips button[aria-pressed=true]::before{content:"✓ "}
+  .chips .demo{border-style:dashed}
+  .chips .demo.on{color:var(--warn);border-color:var(--warn)}
+  .note{margin:10px 0 0;font-size:13px;color:var(--dim)}
+  .note a{color:var(--ink)}
+  body.hud .stats,body.hud .cams,body.hud .top h1{display:none}
+  body.hud .cluster,body.hud .alert,body.hud .zone{transform:scaleX(-1)}
+  body.hud{background:#000}
+  </style>
+  <div class="side">
+    <section class="stats" aria-label="Trip">
+      <div class="stat"><span>Top speed</span><b class="num" id="max">0</b></div>
+      <div class="stat"><span>Average</span><b class="num" id="avg">0</b></div>
+      <div class="stat"><span>Distance</span><b class="num" id="dist">0.00</b></div>
+      <div class="stat"><span>Trip time</span><b class="num" id="time">0:00</b></div>
+    </section>
+    <p class="msg" id="msg" role="alert" hidden></p>
+    <section class="ctl">
+      <button id="go">Start</button>
+      <button id="reset">Reset</button>
+      <button id="hud" aria-pressed="false" title="Mirror the display for a windscreen reflection">HUD</button>
+    </section>
+    <section class="cams" aria-label="Camera alerts">
+      <h2>Scottish speed camera alerts</h2>
+      <div class="chips">
+        <button data-p="alerts" aria-pressed="true">Alerts</button>
+        <button data-p="sound" aria-pressed="true">Beep</button>
+        <button data-p="voice" aria-pressed="true">Voice</button>
+        <button data-p="mobile" aria-pressed="true">Mobile van sites</button>
+        <button data-p="dormant" aria-pressed="false">Dormant sites</button>
+        <button class="demo" id="demo">Try a simulated drive</button>
+      </div>
+      <p class="note" id="camnote"></p>
+      <p class="note">Speed comes from your phone's GPS and can trail the car's speedo by a second. The screen stays awake while it runs. Mount the phone before you drive.</p>
+    </section>
+  </div>
+</main>
+
+<script>
+{
+const CAMS=[["B766 Carmunnock Road, Glasgow, at Croftpark Avenue","W","Glasgow City",55.811828,-4.245147,"F",30,0],["A74 Ballater Street, Glasgow, near Mcneill Street","W","Glasgow City",55.847574,-4.239108,"F",30,0],["B768 Titwood Road, Glasgow, near Springkell Avenue","W","Glasgow City",55.834541,-4.292337,"F",30,0],["A82 Great Western Road, Glasgow, near Knightscliffe Avenue","W","Glasgow City",55.893512,-4.333722,"F",30,0],["A736 Crookston Road, Glasgow, near Lochmaben Road","W","Glasgow City",55.843283,-4.364191,"F",30,0],["A8 Sheildhall Road, Glasgow, near Drumoyne Road","W","Glasgow City",55.854837,-4.327631,"F",30,0],["A803 Springburn Road, Glasgow, near Huntershill Street","W","Glasgow City",55.892079,-4.232716,"F",30,1],["A879 Balmore Road, Glasgow, near Balmore Square","W","Glasgow City",55.888244,-4.258194,"F",30,1],["A726 Nitshill Road near to Seamill Street, Glasgow","W","Glasgow City",55.815654,-4.362355,"F",30,0],["A739 Bearsden Road near to Ilay Road, Glasgow","W","Glasgow City",55.898321,-4.319918,"F",30,0],["South Street, Scotstoun, Glasgow","W","Glasgow City",55.876972,-4.352777,"F",30,0],["A9 Scrabster to Inverness north of Kildary Junction","N","Highland",57.751302,-4.063629,"M","NSL",0],["A9 Scrabster to Inverness near the Weydale Junction","N","Highland",58.55541,-3.492674,"M","NSL",0],["A9 Scrabster to Inverness near North Kessock Pier","N","Highland",57.502073,-4.245059,"M",50,0],["A9 Scrabster to Inverness Alness near Skiach Junction","N","Highland",57.680856,-4.291047,"M","NSL",0],["A9 Scrabster to Inverness at Pitmaduthy by Tain","N","Highland",57.762941,-4.041782,"M","NSL",0],["A9 Scrabster to Inverness at Rosskeen Church by Invergordon","N","Highland",57.701091,-4.218428,"M","NSL",0],["A9 Scrabster to Inverness near Arpafeelie","N","Highland",57.519802,-4.30677,"M","NSL",0],["A9 by Proncy Farm by Dornoch","N","Highland",57.900119,-4.06883,"M","NSL",0],["A9 Stainland Straight, Thurso","N","Highland",58.574037,-3.51283,"M","NSL",0],["A9 1/2 mile south of the Mound by Golspie","N","Highland",57.952847,-4.078796,"M","NSL",0],["Gilmerton Road at Mount Vernon Road, Edinburgh","E","Edinburgh City",55.916951,-3.152422,"R",30,0],["A6106 Duddingston Park South at Milton Road West","E","Edinburgh City",55.943176,-3.11676,"R",30,0],["Hillhouse Road Edinburgh at Telford Road","E","Edinburgh City",55.96104,-3.25835,"R",40,0],["Salamander Street Edinburgh east of Carron Place","E","Edinburgh City",55.973041,-3.156045,"F",30,0],["Lindsay Road Edinburgh at Bathfield","E","Edinburgh City",55.979151,-3.184353,"F",30,0],["Murrayburn Road, Edinburgh, near Murrayburn Gardens","E","Edinburgh City",55.919867,-3.28201,"F",30,0],["Telford Road Edinburgh near to Grigor Drive","E","Edinburgh City",55.965552,-3.237798,"F",30,0],["Corstorphine Road Edinburgh east of Balgreen Road","E","Edinburgh City",55.944171,-3.256906,"F",30,0],["B753 Calder Street, Coatbridge, near Elm Street","W","North Lanarkshire",55.855248,-4.008558,"F",30,0],["A89 Forrest Street, Airdrie, near Drumgelloch Street","W","North Lanarkshire",55.867178,-3.961531,"M",30,0],["A89 Main Street Coatbridge near Coatbridge JP Court","W","North Lanarkshire",55.85996,-4.007284,"M",30,0],["A89 Forrest Street, Airdrie, near to Birchmount Court","W","North Lanarkshire",55.867327,-3.958374,"M",30,0],["B803 Coatbridge Road, Glenmavis, near Glenmavis Road","W","North Lanarkshire",55.885277,-3.997286,"M",30,0],["A721 Bellshill Road, Motherwell, near to Frood Street","W","North Lanarkshire",55.803083,-4.003924,"M",30,0],["A73 Westwood Road, Wishaw near Newton Drive","W","North Lanarkshire",55.785198,-3.878209,"M",30,0],["Kirkshaws Road Coatbridge near to the junction at Higherness Way","W","North Lanarkshire",55.844323,-4.043311,"F",30,0],["B7078 near to South Lodge Lesmahagow","W","South Lanarkshire",55.641089,-3.880886,"F",50,1],["B768 Main Street, Rutherglen, near Mccallum Avenue","W","South Lanarkshire",55.828071,-4.203818,"F",30,0],["A73 near Thankerton, approx 300m east of Sherriflats Road","W","South Lanarkshire",55.614832,-3.626856,"M","NSL",1],["B768 Burnhill Street, Rutherglen, near Glencairn Drive","W","South Lanarkshire",55.827633,-4.224646,"M",30,0],["B7078 Carlisle Road, Blackwood, near Heathfield Drive","W","South Lanarkshire",55.672053,-3.92526,"M",30,0],["A73 Stewart Street, Carluke, at Northway Bp Filling Station","W","South Lanarkshire",55.738646,-3.841453,"F",30,0],["Maxwellton Road, East Kilbride, near Pembroke","W","South Lanarkshire",55.776521,-4.145287,"M",30,1],["Shawfield Road, Rutherglen, near junction with Shawfield Drive","W","South Lanarkshire",55.839502,-4.227783,"M",30,1],["A741 Renfrew Road Paisley, northbound, near to Turner Drive","W","Renfrewshire",55.858393,-4.414967,"F",30,0],["B787 Beith Road, Johnstone, near Hallhill Road","W","Renfrewshire",55.821451,-4.533391,"M",30,1],["A761 Glasgow Road, Paisley, near Newtyle Road","W","Renfrewshire",55.845976,-4.386655,"M",30,0],["B774 Caplethill Road, Paisley, near Glenburn Road","W","Renfrewshire",55.821669,-4.422285,"F",30,1],["A761 Bridge Of Weir Road, Linwood, Paisley","W","Renfrewshire",55.844474,-4.510416,"M",30,0],["Brediland Road, Paisley, near to Greenways Court","W","Renfrewshire",55.831864,-4.453852,"F",30,0],["Beith Road, Johnstone near Rannoch Road","W","Renfrewshire",55.827597,-4.518206,"F",30,0],["A727 East Kilbride Road, Busby, near Woodhouse Court","W","East Renfrewshire",55.779337,-4.257518,"F",30,0],["A77 Fenwick Road, Giffnock, near Eglinton Drive","W","East Renfrewshire",55.799069,-4.296075,"F",30,0],["Mearns Road, Newton Mearns, near Shawwood Crescent","W","East Renfrewshire",55.770408,-4.319947,"M",30,0],["A75 near to Terregles Overbridge, Dumfries","W","Dumfries and Galloway",55.069687,-3.642136,"M","NSL",0],["A701 near to Raehills, St Ann's, Johnstonebridge","W","Dumfries and Galloway",55.239881,-3.46165,"M","NSL",0],["A75 near to Kilnford, the Glen, Dumfries","W","Dumfries and Galloway",55.06155,-3.662864,"M","NSL",0],["A75 near to Blackcraig, Newton Stewart","W","Dumfries and Galloway",54.951968,-4.444621,"M","NSL",0],["A701 near to Station Park, Moffat","W","Dumfries and Galloway",55.328464,-3.446498,"M",30,0],["A75 near to Nether Stenries, Carrutherstown","W","Dumfries and Galloway",55.017232,-3.360647,"M","NSL",0],["A75 near to Droughduil Holdings, Dunragit, Stranraer","W","Dumfries and Galloway",54.874047,-4.879685,"M","NSL",0],["A75 near to Rock Cottage, Carsluith","W","Dumfries and Galloway",54.851151,-4.321284,"M","NSL",0],["A75 near to Justenlees Farm, Annan","W","Dumfries and Galloway",54.99765,-3.293858,"M","NSL",0],["A75 near to the High School, Castle Douglas","W","Dumfries and Galloway",54.949132,-3.935089,"M","NSL",0],["A71 Loudoun Road, Newmilns, near Gilfoot","W","East Ayrshire",55.605174,-4.341806,"F",30,0],["A719 Main Road, Ayr, near Glenmuir Place","W","South Ayrshire",55.471054,-4.59909,"F",30,0],["B7049 Dalry Road, Beith, near Grahamfield Place","W","North Ayrshire",55.747137,-4.638781,"F",30,0],["B714 Dalry Road, Saltcoats near Lochranza Place","W","North Ayrshire",55.648783,-4.777607,"M",30,0],["B714 Dalry Road, Saltcoats near Kenilworth Drive","W","North Ayrshire",55.64533,-4.779254,"M",30,0],["A738 Stevenston Road, Kilwinning, near Segton Avenue","W","North Ayrshire",55.652934,-4.715486,"F",30,1],["A78 Main Road, Fairlie, near School Brae","W","North Ayrshire",55.75745,-4.854467,"M",30,0],["A78 Irvine Road, Fairlie, near Montgomerie Avenue","W","North Ayrshire",55.747772,-4.857059,"M",30,0],["A760 Stoneyholm Road, Kilbirnie, near to Dipple Road","W","North Ayrshire",55.757466,-4.680269,"F",30,0],["A737 Kilwinning Road, Irvine, near James Crescent","W","North Ayrshire",55.623171,-4.671774,"F",30,0],["A77 near to Innermessan, Stranraer","W","Dumfries and Galloway",54.921505,-4.990573,"M","NSL",0],["A761 Kilmacolm Road, Port Glasgow, near Arran Avenue","W","Inverclyde",55.922069,-4.65516,"F",30,0],["A78 Inverkip Road, Greenock, near Cumberland Road","W","Inverclyde",55.93936,-4.808023,"F",30,0],["Regent Street near to Terrace Road, Greenock","W","Inverclyde",55.944278,-4.752607,"F",30,0],["A761 Clune Brae, Port Glasgow, near to High Carnegie Road","W","Inverclyde",55.929676,-4.667513,"M",30,0],["A761 Clune Brae, Port Glasgow, near to Benclutha","W","Inverclyde",55.930252,-4.670338,"M",30,0],["Dubbs Road near to Auchenbothie Road, Port Glasgow","W","Inverclyde",55.924407,-4.665069,"F",30,0],["Cumberland Road, near to West Morland Road, Greenock","W","Inverclyde",55.941385,-4.814176,"F",30,0],["Larkfield Road near Reservoir Road, Gourock","W","Inverclyde",55.953272,-4.811412,"M",30,0],["Larkfield Road near Earnhill Road, Gourock","W","Inverclyde",55.946828,-4.817903,"F",30,0],["B981 Crossgates to Inverkeithing south of junction with the B916","E","Fife",56.053056,-3.383796,"M",40,0],["A985 Crombie to Kincardine west of Cairneyhill Roundabout","E","Fife",56.062826,-3.561273,"M","NSL",0],["A92 Kirkcaldy to Dundee near to B938 Ladybank Junction","E","Fife",56.277595,-3.135485,"M","NSL",0],["A919 St Michaels to Leuchars near to junction with the A914","E","Fife",56.389369,-2.899911,"M",30,0],["B981 Dunnikier Way Kirkcaldy near to entrance to Dunnikier Chalet Park","E","Fife",56.132298,-3.153933,"M",40,0],["A92 Crossgates to Glenrothes near to Bankhead Roundabout","E","Fife",56.177103,-3.14268,"M","NSL",0],["A91 near to Balgove Larder Farm Shop, St Andrews","E","Fife",56.347873,-2.823147,"M",50,0],["A914 Pitlessie to Cupar Road near to Springfield Junction","E","Fife",56.283561,-3.04997,"M","NSL",0],["A92 Cowdenbeath to Lochgelly, Eastbound near Westerton Farm","E","Fife",56.116152,-3.312206,"M","NSL",0],["A92 Lochgelly to Cowdenbeath, Westbound near Westerton Farm","E","Fife",56.115438,-3.3135,"M","NSL",0],["A84 near to the A85, Lochearnhead","E","Stirling",56.386119,-4.287731,"M",30,0],["A811 Stirling to Dumbarton near to Polrogan Bridge, Stirling","E","Stirling",56.118096,-3.993942,"M","NSL",0],["M80 near to Barnego Road Overbridge Dunipace","E","Falkirk",56.028097,-3.923707,"M",70,0],["A993 near to Gilburn Place Bo'ness","E","Falkirk",56.009106,-3.622701,"M",30,0],["A811 Stirling to Dumbarton near to Allen Water, Buchlyvie","E","Stirling",56.105753,-4.321723,"M","NSL",0],["A811 Stirling to Dumbarton near to Fairfield, Kippen","E","Stirling",56.133322,-4.199191,"M","NSL",0],["A811 Stirling to Dumbarton near to Kepdarroch Farm, Gargunnock","E","Stirling",56.132172,-4.092093,"M","NSL",0],["A84 near to Runacraig, Strathyre","E","Stirling",56.300311,-4.308557,"M","NSL",0],["A84, near to Nyadd Farm, Blairdrummond","E","Stirling",56.151687,-4.024421,"M","NSL",0],["A84 near to Broch Cafe, Strathyre","E","Stirling",56.324368,-4.328788,"M",30,0],["A1 at Haddington, East Lothian","E","East Lothian",55.955356,-2.815997,"F","NSL",0],["West Main Street Whitburn West Lothian near to Fire Station","E","West Lothian",55.86523,-3.695319,"M",30,0],["The A706 Road Whitburn West Lothian near to Cairnie Place","E","West Lothian",55.85726,-3.689348,"M",30,0],["A68 Road Near to Cranston Church Pathhead Midlothian","E","Midlothian",55.874634,-2.981959,"M","NSL",0],["A701 Milton Bridge","E","Midlothian",55.850057,-3.198168,"F",30,0],["A1 Road Dolphingstone East Lothian","E","East Lothian",55.944762,-2.985702,"F","NSL",0],["A68 Road North Of Carfraemill Roundabout Scottish Borders","E","Scottish Borders",55.780203,-2.805699,"M","NSL",0],["A68 Road Near To Agras Park Scottish Borders","E","Scottish Borders",55.546401,-2.620502,"M","NSL",0],["A68 Road at Earlston Scottish Borders","E","Scottish Borders",55.640222,-2.682322,"M",30,0],["A68 Road Newtown St Boswell Scottish Borders","E","Scottish Borders",55.578138,-2.666652,"F","NSL",0],["A68 Road Near To Lauderhaugh Farm Scottish Borders","E","Scottish Borders",55.746075,-2.77097,"M","NSL",0],["A68 Road Near To Hiltonshill Scottish Borders","E","Scottish Borders",55.559101,-2.642406,"M","NSL",0],["A68 Road Soutra Hill North From the West Entrance to Dunlaw Wind Farm Scottish Borders","E","Scottish Borders",55.814139,-2.843485,"M","NSL",0],["A956 North Esplanade West near Raik Road","N","Aberdeen City",57.140285,-2.092166,"M",30,0],["A92 North Anderson Drive near Mastrick Road","N","Aberdeen City",57.157819,-2.149192,"M",40,0],["A96 Inverurie to Aberdeen near Stoneyton Cottages","N","Aberdeen City",57.181652,-2.188459,"F",40,0],["A96 Auchmill Road near Northern Heights, Aberdeen","N","Aberdeen City",57.174658,-2.159663,"F",40,0],["A92 North Anderson Drive near Middlefield Place","N","Aberdeen City",57.166014,-2.138643,"M",40,0],["A944 Kingswells to Aberdeen Road, 490m west of roundabout junction with B9119","N","Aberdeen City",57.146008,-2.210637,"F",40,0],["A96 Auchmill Road near Oldmeldrum Road","N","Aberdeen City",57.177008,-2.168886,"F",30,0],["A96 Inverurie Road near Church Lane","N","Aberdeen City",57.176986,-2.172309,"F",30,0],["A956 Ellon Road near Gordon Barracks","N","Aberdeen City",57.179659,-2.090296,"M",30,0],["A96 Great Northern Road at Tanfield Walk Junction","N","Aberdeen City",57.168655,-2.122233,"F",30,0],["A96 near Bainshole","N","Aberdeenshire",57.403683,-2.659763,"M","NSL",0],["A90 Peterhead to Fraserburgh near A952 Mintlaw Road Junction","N","Aberdeenshire",57.626794,-1.998931,"M","NSL",0],["A90 Peterhead to Fraserburgh near Rathen","N","Aberdeenshire",57.639063,-2.00548,"M","NSL",0],["A90 Fraserburgh to Peterhead at junction with B9033 Crimond","N","Aberdeenshire",57.611899,-1.948253,"M",60,0],["A90 Peterhead to Fraserburgh near St Fergus","N","Aberdeenshire",57.552172,-1.831322,"M","NSL",0],["A90 Peterhead to Fraserburgh near North Milton of Philorth","N","Aberdeenshire",57.659992,-2.004008,"M","NSL",0],["A90 Peterhead to Fraserburgh near Inverugie","N","Aberdeenshire",57.532214,-1.824834,"M","NSL",0],["A90 Fraserburgh to Peterhead Lonmay near Caledonian Stone Company","N","Aberdeenshire",57.616603,-1.966458,"F","NSL",0],["A90 Fraserburgh to Peterhead near St Fergus Gas Terminal (Fixed)","N","Aberdeenshire",57.573216,-1.851037,"F","NSL",0],["A90 Dundee to Perth at Inchture","N","Perth and Kinross",56.447963,-3.169585,"M","NSL",0],["A90 Dundee to Perth at Walnut Grove","N","Perth and Kinross",56.386982,-3.389131,"M","NSL",0],["A9 Inverness to Perth at Moulinearn","N","Perth and Kinross",56.6724,-3.680474,"M","NSL",0],["A9 Perth to Inverness (near layby 76) approx 10 miles north of B847 Jnct","N","Perth and Kinross",56.828513,-4.21391,"M","NSL",0],["A94 Forfar to Scone at Parkneuk Farm","N","Perth and Kinross",56.490068,-3.320785,"M","NSL",0],["A94 Scone to Forfar approx 140m north of entrance to Mains of Keithick Farm","N","Perth and Kinross",56.534083,-3.283212,"M","NSL",0],["A90 Perth to Dundee at Inchmichael","N","Perth and Kinross",56.423042,-3.224266,"M","NSL",0],["A923 Coupar Angus to Muirhead at Kettins Junction","N","Perth and Kinross",56.535393,-3.251711,"M",40,0],["A9 Inverness to Perth approx 300m south of A85 junction to Crieff","N","Perth and Kinross",56.402779,-3.48515,"M","NSL",0],["A9 Inverness to Perth (near layby 70) approx 9 miles south of A889 Jnct","N","Perth and Kinross",56.818024,-4.140914,"M","NSL",0],["A90 Aberdeen to Dundee approximately 800m east of Myrekirk Road","N","Dundee City",56.47712,-3.038084,"M",50,0],["A90 Forfar Road at Fountainbleau Drive","N","Dundee City",56.483948,-2.951706,"M",40,0],["A90 Aberdeen to Dundee approximately 400m east of Myrekirk Road","N","Dundee City",56.475348,-3.043604,"M",50,0],["A90 Kingsway West near to Muirfield Crescent, Dundee","N","Dundee City",56.483588,-2.991951,"F",40,0],["A90 Aberdeen to Dundee at Kingsway Caird Park","N","Dundee City",56.481288,-2.961219,"M",40,0],["A90 Kingsway West near to Charlotte Street, Dundee","N","Dundee City",56.483487,-2.994481,"F",40,0],["A930 Dalhousie Road approx 30m west of jnct with Abercrombie Street","N","Dundee City",56.47223,-2.849196,"M",30,0],["A94 Forfar to Scone at Jericho","N","Angus",56.612798,-2.963842,"M","NSL",0],["A90 Aberdeen to Dundee at Kingsway West Charlotte Street","N","Dundee City",56.483826,-2.992639,"M",40,0],["A94 Forfar to Scone at Castleton Croft","N","Angus",56.610105,-3.072278,"M","NSL",0],["A82 Dunain Straight by Inverness","N","Highland",57.451867,-4.280352,"M","NSL",0],["A82 1 mile south of Clachaig Junction","N","Highland",56.669808,-5.015493,"M","NSL",0],["A96 approximately 1/5 mile east of Gollanfield Crossroads","N","Highland",57.546507,-3.999192,"M","NSL",0],["A82 approximately 0.5 miles East of the Abriachan Junction","N","Highland",57.384458,-4.372201,"M","NSL",0],["A96 near Boath House","N","Highland",57.579406,-3.818703,"M","NSL",0],["A82 near Blackmount Rannoch Moor","N","Highland",56.588735,-4.746174,"M","NSL",0],["A82 near Glencoe Visitor Centre","N","Highland",56.668991,-5.078575,"M","NSL",0],["A82 near Spean Bridge Hotel","N","Highland",56.891541,-4.921956,"M",30,0],["A82 1 mile north of Clachaig Junction","N","Highland",56.662391,-5.048769,"M","NSL",0],["A96 1 mile east of Gollanfield Crossroads","N","Highland",57.553989,-3.978809,"M","NSL",0],["A96 Brodie, Moray","N","Moray",57.591204,-3.716483,"M","NSL",0],["A98 East of March Road, Buckie","N","Moray",57.667873,-2.931156,"M","NSL",0],["A98 Cullen to Fochabers near Broadley, Portgordon","N","Moray",57.643129,-3.026914,"M","NSL",0],["A98 West of March Road, Buckie","N","Moray",57.666638,-2.937763,"M","NSL",0],["A98 Cullen to Fochabers at Slackhead, Portgordon","N","Moray",57.652165,-2.99679,"M","NSL",0],["A941 Lossiemouth to Elgin near Windyridge, Lossiemouth","N","Moray",57.68441,-3.296476,"M","NSL",0],["A830 Fort William to Mallaig at layby 380 metres north of B8008 junction, Morar","N","Highland",56.977755,-5.828703,"M","NSL",0],["A933 Arbroath to Brechin at Newton of Boysack Farm","N","Angus",56.61337,-2.660121,"M","NSL",0],["A92 Arbroath to Montrose at Rossie Mills A934","N","Angus",56.698774,-2.488065,"M",40,0],["A92 Arbroath to Montrose in layby approx 500m south of Inverkeilor Railway Bridge","N","Angus",56.625704,-2.553535,"M","NSL",0],["A92 Arbroath to Montrose near Lunan Bay junction, Lunan","N","Angus",56.661146,-2.522293,"M","NSL",0],["A92 Stonehaven to Aberdeen road near Newtonhill Aberdeenshire","N","Aberdeenshire",57.03226,-2.158145,"M","NSL",0],["A92 Dundee to Aberdeen road near Hillside Portlethen","N","Aberdeenshire",57.070553,-2.128523,"M","NSL",0],["A92 Aberdeen to Stonehaven, layby approx 1km north of Charleston Flyover","N","Aberdeenshire",57.103265,-2.114886,"M","NSL",0],["A92 Aberdeen to Stonehaven near Cookston Road","N","Aberdeenshire",57.066981,-2.134678,"M","NSL",0],["A92 Stonehaven to Aberdeen near to Hillhead of Cowie","N","Aberdeenshire",57.004074,-2.175755,"M","NSL",0],["A907 Halbeath Road Dunfermline near to its junction with Scobie Place","E","Fife",56.076513,-3.436068,"M",30,0],["A9 Scrabster to Inverness approx 0.3 miles south of Broomhill by Invergordon","N","Highland",57.711513,-4.168736,"M","NSL",0],["A90 Perth to Dundee at Glencarse","N","Perth and Kinross",56.381678,-3.298164,"M","NSL",0],["B762 Barrhead Road, Glasgow","W","Glasgow City",55.82244,-4.325056,"F",40,0],["Springfield Road, Glasgow, near to Perth Lane","W","Glasgow City",55.845388,-4.206379,"M",30,0],["A736 Sandwood Road, Glasgow, near Hillington Quad","W","Glasgow City",55.849424,-4.362615,"F",30,0],["Tradeston Street, Glasgow at Nelson Street Junction","W","Glasgow City",55.853631,-4.263168,"R",30,0],["Peat Road, Glasgow, near Hartstone Road","W","Glasgow City",55.820458,-4.348948,"F",30,1],["A82 Great Western Road at Gartnavel General Hospital, Glasgow","W","Glasgow City",55.884789,-4.310171,"F",30,0],["Muirhouse Parkway Edinburgh west of Pennywell Road","E","Edinburgh City",55.973619,-3.261066,"M",30,0],["The A90 Road Edinburgh between Burnshot Flyover and Cammo Road","E","Edinburgh City",55.962792,-3.314331,"M",40,0],["Corstorphine Road Edinburgh east of Saughtonhall Drive","E","Edinburgh City",55.94473,-3.25052,"D",30,0],["A701 Liberton Gardens Edinburgh near to St Katharines Brae","E","Edinburgh City",55.906804,-3.164214,"F",30,0],["Corstorphine Road Edinburgh west of Ellersly Road","E","Edinburgh City",55.944845,-3.251628,"R",30,0],["A82 Luss to Tarbet, north of Firkin Point","W","Argyll and Bute",56.181983,-4.691252,"M","NSL",0],["A82 Luss to Tarbet, approx 1km south of Inverbeg","W","Argyll and Bute",56.135828,-4.658906,"M","NSL",0],["A803 Camelon Road, Falkirk near to Arnothill","E","Falkirk",56.001251,-3.797091,"F",30,0],["A947 Banff to Aberdeen near Dounepark","N","Aberdeenshire",57.653385,-2.477845,"M","NSL",0],["A947 Aberdeen to Banff at Whiterashes","N","Aberdeenshire",57.301463,-2.242128,"M",40,0],["A947 Dyce to Banff road at Newmacher","N","Aberdeenshire",57.270331,-2.194583,"M",30,0],["A947 Turriff to Fyvie near Fyvie","N","Aberdeenshire",57.430004,-2.401253,"M","NSL",0],["A947 Banff to Dyce near Keilhill","N","Aberdeenshire",57.61806,-2.479307,"M","NSL",0],["A947 Banff to Dyce near Turriff","N","Aberdeenshire",57.557562,-2.4376,"M","NSL",0],["A803 Springburn Road at Atlas Road, Springburn","W","Glasgow City",55.879648,-4.23376,"D",40,0],["B765 Killin Street, Glasgow, near Ardgay Street","W","Glasgow City",55.846957,-4.159998,"F",30,0]];
+// [name, unit N/E/W, local authority, lat, lon, type F/M/R/D, limit (mph or "NSL"), dormant 0/1]
+// Average speed systems: route lines drawn through the towns each system is named after. Approximate, not police coordinates.
+const ZONES=[
+  {n:'A9 Dunblane – Perth',lim:null,buf:1200,p:[[56.180,-3.955],[56.246,-3.880],[56.263,-3.790],[56.296,-3.705],[56.318,-3.640],[56.343,-3.580],[56.360,-3.530],[56.385,-3.472]]},
+  {n:'A9 Perth – Inverness',lim:null,buf:1500,p:[[56.385,-3.472],[56.416,-3.462],[56.449,-3.468],[56.500,-3.520],[56.560,-3.590],[56.610,-3.630],[56.651,-3.662],[56.700,-3.735],[56.745,-3.778],[56.766,-3.850],[56.776,-3.958],[56.788,-4.060],[56.834,-4.190],[56.880,-4.215],[56.935,-4.215],[57.010,-4.180],[57.060,-4.115],[57.080,-4.055],[57.130,-3.930],[57.200,-3.830],[57.270,-3.830],[57.316,-3.948],[57.333,-4.000],[57.380,-4.045],[57.420,-4.120],[57.470,-4.190]]},
+  {n:'A90 Dundee – Stonehaven',lim:null,buf:1500,p:[[56.520,-2.940],[56.640,-2.880],[56.700,-2.830],[56.735,-2.660],[56.775,-2.570],[56.830,-2.470],[56.870,-2.395],[56.960,-2.225]]},
+  {n:'A77 Bogend Toll – Ardwell Bay',lim:null,buf:1200,p:[[55.565,-4.555],[55.522,-4.597],[55.468,-4.597],[55.448,-4.600],[55.430,-4.620],[55.405,-4.660],[55.355,-4.683],[55.330,-4.775],[55.312,-4.830],[55.245,-4.855],[55.205,-4.905]]},
+  {n:'A82/A85 Tyndrum – Lix Toll',lim:null,buf:1200,p:[[56.435,-4.712],[56.392,-4.617],[56.398,-4.550],[56.413,-4.471],[56.457,-4.310]]},
+  {n:'A7 Old Dalkeith Road, Edinburgh',lim:30,buf:350,p:[[55.928,-3.162],[55.922,-3.140],[55.913,-3.112]]},
+  {n:'A730 Mill Street, Rutherglen',lim:30,buf:300,p:[[55.824,-4.216],[55.815,-4.211]]}
+];
+const TYPE={F:'Fixed speed camera',M:'Mobile camera site',R:'Red light camera',D:'Red light and speed camera'};
+const SAY={F:'Fixed speed camera ahead',M:'Mobile camera site ahead',R:'Red light camera ahead',D:'Red light and speed camera ahead'};
+const $=id=>document.getElementById(id);
+const UNITS={
+  mph:{k:2.236936,max:160,step:20,minor:10,d:1609.344,dl:'mi',name:'mph'},
+  kmh:{k:3.6,max:260,step:20,minor:10,d:1000,dl:'km',name:'km/h'}
+};
+const C=150,ARC_R=138,L=ARC_R*Math.PI*1.5,RAD=Math.PI/180;
+const ang=t=>135+270*Math.min(Math.max(t,0),1);
+const pt=(a,r)=>{const q=a*RAD;return [C+r*Math.cos(q),C+r*Math.sin(q)]};
+const hav=(a,b,c,d)=>{const x=Math.sin((c-a)*RAD/2),y=Math.sin((d-b)*RAD/2);return 12742000*Math.asin(Math.sqrt(x*x+Math.cos(a*RAD)*Math.cos(c*RAD)*y*y))};
+const bear=(a,b,c,d)=>{const y=Math.sin((d-b)*RAD)*Math.cos(c*RAD),x=Math.cos(a*RAD)*Math.sin(c*RAD)-Math.sin(a*RAD)*Math.cos(c*RAD)*Math.cos((d-b)*RAD);return (Math.atan2(y,x)/RAD+360)%360};
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+
+let unit=UNITS[store.get('spd-unit')]?store.get('spd-unit'):'mph';
+const prefs={alerts:true,sound:true,voice:true,mobile:true,dormant:false};
+try{Object.assign(prefs,JSON.parse(store.get('spd-prefs')||'{}'))}catch(e){}
+let mode=null,watchId=null,demoT=null,tick=null,wake=null,ac=null;
+let last=null,lastFix=0,disp=0,max=0,dist=0,moving=0,elapsed=0,runStart=0;
+let heading=null,headFrom=null,active=null,lastWarn=0,zoneOn=null,zoneT0=0,zoneD0=0,lastAcc=null;
+const recent=new Map();
+
+function arcPath(r){const [x1,y1]=pt(135,r),[x2,y2]=pt(45,r);return `M${x1.toFixed(2)} ${y1.toFixed(2)} A${r} ${r} 0 1 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`}
+['track','arc'].forEach(id=>$(id).setAttribute('d',arcPath(ARC_R)));
+$('arc').style.strokeDasharray=L.toFixed(1);
+$('arc').style.strokeDashoffset=L.toFixed(1);
+
+function drawDial(){
+  const u=UNITS[unit];let h='';
+  for(let v=0;v<=u.max;v+=u.minor){
+    const maj=v%u.step===0,a=ang(v/u.max),[x1,y1]=pt(a,maj?116:122),[x2,y2]=pt(a,129);
+    h+=`<line class="tick${maj?' maj':''}" x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"/>`;
+    if(maj){const [lx,ly]=pt(a,102);h+=`<text class="lbl" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}">${v}</text>`}
+  }
+  $('ticks').innerHTML=h;
+}
+
+const tripMs=()=>elapsed+(tick!==null?performance.now()-runStart:0);
+function fmt(ms){const s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor(s/60)%60,ss=String(s%60).padStart(2,'0');return h?`${h}:${String(m).padStart(2,'0')}:${ss}`:`${m}:${ss}`}
+function fmtDist(m){
+  if(unit==='mph'){const yd=m*1.09361;return yd<1000?`${Math.round(yd/10)*10} yd`:`${(m/1609.344).toFixed(1)} mi`}
+  return m<1000?`${Math.round(m/10)*10} m`:`${(m/1000).toFixed(1)} km`;
+}
+function fmtLim(l){
+  if(l==='NSL')return 'National limit';
+  return unit==='mph'?`${l} mph limit`:`${l} mph · ${Math.round(l*1.609)} km/h`;
+}
+const overLimit=l=>typeof l==='number'&&disp*2.236936>l+0.5;
+
+function render(){
+  const u=UNITS[unit],v=disp*u.k,t=v/u.max,su=`<small>${u.name}</small>`;
+  $('spd').textContent=Math.round(v);
+  $('unit').textContent=u.name;
+  $('arc').style.strokeDashoffset=(L*(1-Math.min(t,1))).toFixed(1);
+  $('needle').style.transform=`rotate(${ang(t)-270}deg)`;
+  $('max').innerHTML=Math.round(max*u.k)+su;
+  $('avg').innerHTML=(moving>0?Math.round(dist/moving*u.k):0)+su;
+  const dd=dist/u.d;
+  $('dist').innerHTML=dd.toFixed(dd<100?2:1)+`<small>${u.dl}</small>`;
+  $('time').textContent=fmt(tripMs());
+}
+
+function setStatus(acc,txt){
+  const dot=$('dot'),s=$('stxt');
+  if(mode==='demo'&&!txt){dot.className='dot warn';s.textContent='Simulated drive, not real GPS';return}
+  if(acc!=null)dot.className='dot '+(acc<=15?'ok':acc<=35?'warn':'bad');
+  else if(txt)dot.className='dot'+(mode?' warn':'');
+  s.textContent=txt||(acc!=null?`GPS ±${Math.round(acc)} m`:'');
+}
+function showMsg(t){const m=$('msg');m.textContent=t;m.hidden=false}
+function hideMsg(){$('msg').hidden=true}
+
+// ---- sound and voice ----
+function unlockAudio(){
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){ac=null}
+  try{if('speechSynthesis' in window){speechSynthesis.speak(new SpeechSynthesisUtterance(''))}}catch(e){}
+}
+function beep(n,f){
+  if(!prefs.sound||!ac)return;
+  try{const t=ac.currentTime;for(let i=0;i<n;i++){const o=ac.createOscillator(),g=ac.createGain(),s=t+i*.22;o.type='square';o.frequency.value=f;g.gain.setValueAtTime(.0001,s);g.gain.exponentialRampToValueAtTime(.22,s+.02);g.gain.exponentialRampToValueAtTime(.0001,s+.17);o.connect(g);g.connect(ac.destination);o.start(s);o.stop(s+.2)}}catch(e){}
+}
+function say(t){
+  if(!prefs.voice||!('speechSynthesis' in window))return;
+  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-GB';u.rate=1.05;speechSynthesis.speak(u)}catch(e){}
+}
+const sayLim=l=>l==='NSL'?'national speed limit':`${l} limit`;
+
+// ---- camera alerts ----
+function findAhead(lat,lon,v){
+  let best=null;
+  for(let i=0;i<CAMS.length;i++){
+    const c=CAMS[i];
+    if(c[7]&&!prefs.dormant)continue;
+    if(c[5]==='M'&&!prefs.mobile)continue;
+    if(Math.abs(c[3]-lat)>.05||Math.abs(c[4]-lon)>.09)continue;
+    const d=hav(lat,lon,c[3],c[4]);
+    if(d>5000)continue;
+    if(heading!=null&&v>3&&d>60){const diff=Math.abs(((bear(lat,lon,c[3],c[4])-heading+540)%360)-180);if(diff>50)continue}
+    if(!best||d<best.d)best={i,c,d};
+  }
+  return best;
+}
+function segDist(lat,lon,a,b){
+  const k=Math.cos(lat*RAD)*111320,y=110540;
+  const ax=(a[1]-lon)*k,ay=(a[0]-lat)*y,bx=(b[1]-lon)*k,by=(b[0]-lat)*y;
+  const dx=bx-ax,dy=by-ay,l2=dx*dx+dy*dy;let t=l2?-(ax*dx+ay*dy)/l2:0;t=Math.max(0,Math.min(1,t));
+  return Math.hypot(ax+t*dx,ay+t*dy);
+}
+function zoneAt(lat,lon){
+  for(const z of ZONES){let m=Infinity;for(let i=1;i<z.p.length;i++)m=Math.min(m,segDist(lat,lon,z.p[i-1],z.p[i]));if(m<z.buf+(zoneOn===z?500:0))return z}
+  return null;
+}
+function camCheck(lat,lon,v){
+  if(!prefs.alerts){clearAlert();$('zone').hidden=true;zoneOn=null;return}
+  const now=performance.now();
+  for(const [k,t] of recent)if(now-t>180000)recent.delete(k);
+  const b=findAhead(lat,lon,v),R=Math.min(1000,Math.max(350,v*30));
+  if(b&&(b.d<=R||(active&&active.i===b.i&&b.d<=R+150))){
+    const c=b.c,isNew=!active||active.i!==b.i;
+    active={i:b.i,c};
+    if(isNew&&!recent.has(b.i)){recent.set(b.i,now);beep(2,880);say(`${SAY[c[5]]}, ${sayLim(c[6])}`)}
+    const over=overLimit(c[6]);
+    $('alert').hidden=false;
+    $('alert').classList.toggle('over',over);
+    $('asign').className='sign'+(c[6]==='NSL'?' nsl':'');
+    $('asign').textContent=c[6]==='NSL'?'':c[6];
+    $('atype').textContent=over?'Over the limit, slow down':TYPE[c[5]]+(c[7]?' (dormant)':'');
+    $('aname').textContent=c[0];
+    $('adist').textContent=fmtDist(b.d);
+    $('alim').textContent=fmtLim(c[6]);
+    $('spd').classList.toggle('over',over);
+    if(over&&now-lastWarn>4000){lastWarn=now;beep(3,1320)}
+    if(mode==='gps')setStatus(lastAcc,'Camera ahead');
+  }else{
+    if(active)recent.set(active.i,now);
+    clearAlert();
+    if(b&&mode==='gps')setStatus(lastAcc,`Next camera ${fmtDist(b.d)}`);
+  }
+  const z=zoneAt(lat,lon);
+  if(z&&zoneOn!==z){zoneOn=z;zoneT0=now;zoneD0=dist;beep(1,660);say(`Average speed zone, ${z.n.replace('–','to')}`)}
+  if(!z)zoneOn=null;
+  $('zone').hidden=!zoneOn;
+  if(zoneOn){
+    $('zname').textContent=zoneOn.n+(zoneOn.lim?` · ${zoneOn.lim} mph`:'');
+    const dt=(now-zoneT0)/1000,u=UNITS[unit];
+    $('zavg').textContent=dt>5?`${Math.round((dist-zoneD0)/dt*u.k)} ${u.name}`:'–';
+  }
+}
+function clearAlert(){active=null;$('alert').hidden=true;$('alert').classList.remove('over');$('spd').classList.remove('over')}
+
+// ---- speed ----
+function ingest(v,dt,acc){
+  if(!(v>=0))v=0;
+  disp=disp*.35+v*.65;
+  if(disp<.45)disp=0; // ignore GPS jitter below ~1 mph
+  if(acc==null||acc<=35){
+    if(disp>max)max=disp;
+    if(v>.45&&dt>0&&dt<10){dist+=v*dt;moving+=dt}
+  }
+  render();
+}
+
+function onPos(p){
+  const c=p.coords,t=p.timestamp,lat=c.latitude,lon=c.longitude;
+  let v=c.speed,dt=0;
+  if(last)dt=(t-last.t)/1000;
+  if(v==null||v<0||Number.isNaN(v))v=(last&&dt>0)?hav(last.lat,last.lon,lat,lon)/dt:0;
+  if(c.heading!=null&&!Number.isNaN(c.heading)&&v>1)heading=c.heading;
+  else if(headFrom&&hav(headFrom[0],headFrom[1],lat,lon)>20)heading=bear(headFrom[0],headFrom[1],lat,lon);
+  if(!headFrom||hav(headFrom[0],headFrom[1],lat,lon)>20)headFrom=[lat,lon];
+  last={lat,lon,t};
+  lastFix=performance.now();
+  hideMsg();
+  lastAcc=c.accuracy;
+  setStatus(c.accuracy);
+  ingest(v,dt,c.accuracy);
+  camCheck(lat,lon,v);
+}
+function onErr(e){
+  if(e.code===1){
+    stop();
+    showMsg('Location access was refused. Allow location for this page in your browser settings, then press Start. If you opened this inside the Claude app, location is blocked there: open the page in Safari or Chrome, or try the simulated drive.');
+  }else if(e.code===2){setStatus(null,'No GPS signal yet')}
+  else{setStatus(null,'Still looking for GPS…')}
+}
+
+async function keepAwake(){try{if('wakeLock' in navigator&&document.visibilityState==='visible'){wake=await navigator.wakeLock.request('screen')}}catch(e){wake=null}}
+function releaseWake(){try{if(wake)wake.release()}catch(e){}wake=null}
+
+function run(on){
+  const b=$('go');
+  if(on&&tick===null){runStart=performance.now();tick=setInterval(loop,500);keepAwake()}
+  if(!on&&tick!==null){elapsed=tripMs();clearInterval(tick);tick=null;releaseWake()}
+  b.textContent=on?'Stop':'Start';b.classList.toggle('on',on);
+  const d=$('demo');d.classList.toggle('on',on&&mode==='demo');
+  d.textContent=on&&mode==='demo'?'Stop simulated drive':'Try a simulated drive';
+}
+function loop(){
+  $('time').textContent=fmt(tripMs());
+  if(mode==='gps'&&lastFix&&performance.now()-lastFix>6000){setStatus(null,'GPS signal lost');$('dot').className='dot bad'}
+}
+function resetNav(){last=null;lastFix=0;heading=null;headFrom=null;recent.clear();zoneOn=null;clearAlert();$('zone').hidden=true}
+
+function toTop(){try{window.scrollTo({top:0,behavior:'smooth'})}catch(e){window.scrollTo(0,0)}}
+function start(){
+  hideMsg();unlockAudio();toTop();
+  if(!('geolocation' in navigator)){showMsg('This browser has no access to GPS.');return}
+  if(!window.isSecureContext){showMsg('GPS only works when this page is opened from an https:// address.');return}
+  stop(true);
+  mode='gps';resetNav();
+  try{watchId=navigator.geolocation.watchPosition(onPos,onErr,{enableHighAccuracy:true,maximumAge:0,timeout:15000})}
+  catch(e){mode=null;showMsg('This page is not allowed to read your location here.');return}
+  run(true);setStatus(null,'Looking for GPS…');
+}
+function stop(quiet){
+  if(watchId!=null){try{navigator.geolocation.clearWatch(watchId)}catch(e){}watchId=null}
+  if(demoT){clearInterval(demoT);demoT=null}
+  mode=null;run(false);disp=0;render();resetNav();
+  if(!quiet)setStatus(null,'Stopped');
+}
+
+// Simulated drive west along Great Western Road, Glasgow, past the fixed camera near Knightscliffe Avenue (30 mph)
+function startDemo(){
+  hideMsg();unlockAudio();toTop();stop(true);mode='demo';resetNav();run(true);setStatus();
+  const cam=CAMS.find(c=>c[0].includes('Knightscliffe'))||[0,0,0,55.893512,-4.3337215],k=Math.cos(cam[3]*RAD)*111320;
+  const ux=-.9083,uy=.4185,hd=(Math.atan2(ux,uy)/RAD+360)%360;
+  const speedAt=s=>s<-1300?12:s<-700?12+(s+1300)/600*3.6:s<-350?15.6:s<-80?15.6-(s+350)/270*2.6:13;
+  let s=-1500;
+  demoT=setInterval(()=>{
+    const v=speedAt(s)+Math.sin(s/37)*.25;s+=v;
+    if(s>700){s=-1500;resetNav()}
+    onPos({coords:{latitude:cam[3]+s*uy/110540,longitude:cam[4]+s*ux/k,speed:v,accuracy:5,heading:hd},timestamp:Date.now()});
+  },1000);
+}
+
+function setUnit(x){
+  unit=x;store.set('spd-unit',x);
+  $('u-mph').setAttribute('aria-pressed',String(x==='mph'));
+  $('u-kmh').setAttribute('aria-pressed',String(x==='kmh'));
+  drawDial();render();
+  if(last)camCheck(last.lat,last.lon,disp);
+}
+function setHud(on){
+  document.body.classList.toggle('hud',on);
+  $('hud').setAttribute('aria-pressed',String(on));
+  store.set('spd-hud',on?'1':'0');
+}
+function syncChips(){
+  document.querySelectorAll('.chips [data-p]').forEach(b=>b.setAttribute('aria-pressed',String(!!prefs[b.dataset.p])));
+}
+
+$('u-mph').addEventListener('click',()=>setUnit('mph'));
+$('u-kmh').addEventListener('click',()=>setUnit('kmh'));
+$('go').addEventListener('click',()=>{tick!==null?stop():start()});
+$('reset').addEventListener('click',()=>{max=0;dist=0;moving=0;elapsed=0;zoneD0=0;if(tick!==null)runStart=performance.now();render()});
+$('hud').addEventListener('click',()=>setHud(!document.body.classList.contains('hud')));
+$('demo').addEventListener('click',()=>{mode==='demo'?stop():startDemo()});
+document.querySelectorAll('.chips [data-p]').forEach(b=>b.addEventListener('click',()=>{
+  const k=b.dataset.p;prefs[k]=!prefs[k];store.set('spd-prefs',JSON.stringify(prefs));syncChips();
+  if(k==='sound'||k==='voice')unlockAudio();
+  if(last)camCheck(last.lat,last.lon,disp);
+}));
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&mode)keepAwake()});
+
+{
+  const n=t=>CAMS.filter(c=>c[5]===t&&!c[7]).length,dorm=CAMS.filter(c=>c[7]).length;
+  const note=$('camnote');
+  note.textContent=`${CAMS.length} camera locations from Police Scotland Safety Cameras: ${n('F')} fixed, ${n('M')} mobile van sites, ${n('R')+n('D')} red light, ${dorm} dormant (off unless you switch them on). Mobile sites are places vans use, not where a van is right now. Average speed zones (A9, A77, A90, A82/A85 and two urban routes) are drawn approximately. The list is not complete, so always watch the signs. Source: `;
+  const a=document.createElement('a');a.href='https://www.safetycameras.gov.scot/cameras/safety-camera-locations/';a.textContent='safetycameras.gov.scot';a.target='_blank';a.rel='noopener';
+  note.append(a,'.');
+}
+syncChips();
+setUnit(unit);
+setHud(store.get('spd-hud')==='1');
+}
+</script>
+</body>
+</html>
