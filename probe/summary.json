@@ -1,0 +1,14 @@
+{
+ "log": [
+  {
+   "url": "https://velox.mit.gov.it/dispositivi",
+   "error": "URLError(TimeoutError('timed out'))"
+  },
+  {
+   "url": "https://velox.mit.gov.it/",
+   "error": "URLError(TimeoutError('timed out'))"
+  }
+ ],
+ "links": [],
+ "hints": []
+}
