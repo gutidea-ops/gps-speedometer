@@ -1,0 +1,116 @@
+[
+    {
+		"origin": {
+			"lat": 56.174388,
+			"lng": -3.9749344
+		},
+		"destination": {
+			"lat": 57.385862,
+			"lng": -4.0793659
+		},
+		"title": "Average Speed Cameras A9"
+	},
+	{
+		"origin": {
+			"lat": 55.827171,
+			"lng": -4.2183508
+		},
+		"destination": {
+			"lat": 55.821170,
+			"lng": -4.2156887
+		},
+		"title": "Average Speed Cameras Mill Street"
+	},
+	{
+		"origin": {
+			"lat": 55.821158,
+			"lng": -4.2159113
+		},
+		"destination": {
+			"lat": 55.827158,
+			"lng": -4.2185715
+		},
+		"title": "Average Speed Cameras Mill Street"
+	},
+	{
+		"origin": {
+			"lat": 55.202129,
+			"lng": -4.904303
+		},
+		"destination": {
+			"lat": 55.557379,
+			"lng": -4.542160
+		},
+		"title": "Average Speed Cameras A77"
+	},
+	{
+		"origin": {
+			"lat": 55.928453,
+			"lng": -3.1600459
+		},
+		"destination": {
+			"lat": 55.922513,
+			"lng": -3.148538
+		},
+		"title": "Average Speed Cameras Old Dalkeith Road"
+	},
+	{
+		"origin": {
+			"lat": 56.494971,
+			"lng": -2.9502678
+		},
+		"destination": {
+			"lat": 56.974198,
+			"lng": -2.2331897
+		},
+		"title": "Average Speed Cameras A90 Dundee to Stonehaven"
+	},
+	{
+		"origin": {
+			"lat": 55.376525,
+			"lng": -4.4974977
+		},
+		"destination": {
+			"lat": 55.372412,
+			"lng": -4.4964909
+		},
+		"title": "Average Speed Cameras A713 Polnessan"
+	},
+
+        {
+		"origin": {
+			"lat": 56.4405378,
+			"lng": -4.3612833 
+		},
+		"destination": {
+			"lat": 56.4340516,
+			"lng": -4.7076909 
+		},
+		"title": "Average Speed Cameras A82A85"
+
+         },
+{
+		"origin": {
+			"lat": 55.807081,
+			"lng": -4.3646121
+		},
+		"destination": {
+			"lat": 55.807810,
+			"lng": -4.3495429
+		},
+		"title": "Average Speed Cameras Parkhouse Road"
+	},
+
+         {
+		"origin": {
+			"lat": 55.896589,
+			"lng": -4.2278244
+		},
+		"destination": {
+			"lat": 55.897726,
+			"lng":  -4.2121498
+		},
+		"title": "Average Speed Cameras Auchinarin Road"
+	}
+
+]
