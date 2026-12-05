@@ -1,0 +1,53 @@
+name: Refresh camera data
+
+# Every Monday, download the latest camera list from safetycameras.gov.scot,
+# rebuild the app's list and commit it. Render redeploys on each commit.
+# You can also run it by hand from the Actions tab ("Run workflow").
+on:
+  schedule:
+    - cron: "17 5 * * 1"  # Mondays 05:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: refresh-cameras
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download and rebuild camera list
+        id: refresh
+        run: python3 scripts/refresh.py
+
+      - name: Commit changes
+        run: |
+          if git diff --quiet; then
+            echo "Nothing to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ "${{ steps.refresh.outputs.cams_changed }}" = "true" ]; then
+            git commit -am "Update camera list from Police Scotland Safety Cameras"
+          else
+            # A small weekly commit also stops GitHub pausing this schedule after 60 quiet days.
+            git commit -am "Weekly camera list check: no changes"
+          fi
+          git push
+
+      - name: Open an issue if average speed routes changed
+        if: steps.refresh.outputs.avg_changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create \
+            --title "Average speed routes changed on safetycameras.gov.scot" \
+            --body "The weekly check found a change in the site's average speed routes (data/police-scotland-average.json). The camera list updates by itself, but the average speed zones in index.html are drawn by hand and need checking. Ask Claude to update them."

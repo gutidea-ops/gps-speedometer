@@ -16,3 +16,14 @@ Open it from an https:// address in Safari or Chrome, allow location access, and
 
 - `data/police-scotland-sites.json` and `data/police-scotland-average.json`: the raw files from safetycameras.gov.scot.
 - `data/cameras.json`: the list the app uses, `[name, unit, local authority, lat, lon, type F/M/R/D, limit, dormant]`. The same data is embedded in `index.html`.
+
+## Weekly refresh
+
+A GitHub Action (`.github/workflows/refresh-cameras.yml`) runs every Monday at 05:17 UTC. It runs `scripts/refresh.py`, which downloads the latest files from safetycameras.gov.scot, checks they look right, rebuilds `data/cameras.json` and the list inside `index.html`, and commits. Render redeploys on each commit.
+
+- If the camera list changed, the commit says so and the run log lists the cameras added or removed.
+- If nothing changed, it still makes a small "checked" commit, which also stops GitHub pausing the schedule after 60 quiet days.
+- If the download fails or looks wrong (fewer than 200 cameras, unknown camera types, coordinates outside Scotland), the run fails, nothing is changed and GitHub emails you.
+- If the average speed routes change, it opens an issue, because those zones are drawn by hand in `index.html`.
+
+To run it straight away: Actions tab → "Refresh camera data" → "Run workflow".
