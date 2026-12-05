@@ -37,8 +37,8 @@ small{font-size:.5em;color:var(--dim);font-weight:500;margin-left:.25em}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 </style>
 <header class="top">
-  <h1>Speedometer</h1>
-  <div class="seg" role="group" aria-label="Speed units">
+  <h1 data-t="title">Speedometer</h1>
+  <div class="seg" role="group" aria-label="Speed units" data-ta="units">
     <button id="u-mph" aria-pressed="true">mph</button>
     <button id="u-kmh" aria-pressed="false">km/h</button>
   </div>
@@ -70,8 +70,8 @@ main{max-width:1100px;margin:0 auto;padding:10px max(4vw,16px) 28px;display:grid
     <div class="aright"><b class="num" id="adist">0</b><span id="alim"></span></div>
   </section>
   <section class="zone" id="zone" hidden>
-    <span>Average speed zone · <b id="zname"></b></span>
-    <span>Your average <b class="num" id="zavg">0</b></span>
+    <span><span data-t="zone">Average speed zone</span> · <b id="zname"></b></span>
+    <span><span data-t="youravg">Your average</span> <b class="num" id="zavg">0</b></span>
   </section>
 
   <style>
@@ -112,7 +112,7 @@ main{max-width:1100px;margin:0 auto;padding:10px max(4vw,16px) 28px;display:grid
       <div class="num" id="spd">0</div>
       <div id="unit">mph</div>
     </div>
-    <div class="status"><span class="dot" id="dot"></span><span id="stxt">Press Start to begin</span></div>
+    <div class="status"><span class="dot" id="dot"></span><span id="stxt" data-t="press">Press Start to begin</span></div>
   </section>
 
   <style>
@@ -129,6 +129,9 @@ main{max-width:1100px;margin:0 auto;padding:10px max(4vw,16px) 28px;display:grid
   .msg{margin:0;padding:12px 14px;border-radius:12px;background:#2a1513;border:1px solid #5a2620;color:#ffd9d4;font-size:15px}
   .cams{border-top:1px solid var(--line);padding-top:14px}
   .cams h2{font-size:17px;font-weight:600;margin:0 0 10px}
+  .lang{width:fit-content;max-width:100%;margin:0 0 14px}
+  .lang button{min-width:0;padding:0 16px;font-size:15px}
+  .note b{color:var(--ink);font-weight:600}
   .chips{display:flex;flex-wrap:wrap;gap:8px}
   .chips button{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--dim);font-size:15px}
   .chips button[aria-pressed=true]{background:#22272e;color:var(--ink);border-color:#6b727c}
@@ -143,31 +146,35 @@ main{max-width:1100px;margin:0 auto;padding:10px max(4vw,16px) 28px;display:grid
   </style>
   <div class="side">
     <section class="stats" aria-label="Trip">
-      <div class="stat"><span>Top speed</span><b class="num" id="max">0</b></div>
-      <div class="stat"><span>Average</span><b class="num" id="avg">0</b></div>
-      <div class="stat"><span>Distance</span><b class="num" id="dist">0.00</b></div>
-      <div class="stat"><span>Trip time</span><b class="num" id="time">0:00</b></div>
+      <div class="stat"><span data-t="top">Top speed</span><b class="num" id="max">0</b></div>
+      <div class="stat"><span data-t="avg">Average</span><b class="num" id="avg">0</b></div>
+      <div class="stat"><span data-t="dist">Distance</span><b class="num" id="dist">0.00</b></div>
+      <div class="stat"><span data-t="time">Trip time</span><b class="num" id="time">0:00</b></div>
     </section>
     <p class="msg" id="msg" role="alert" hidden></p>
     <section class="ctl">
       <button id="go">Start</button>
-      <button id="reset">Reset</button>
-      <button id="hud" aria-pressed="false" title="Mirror the display for a windscreen reflection">HUD</button>
+      <button id="reset" data-t="reset">Reset</button>
+      <button id="hud" aria-pressed="false" title="Mirror the display for a windscreen reflection" data-tt="hudtip">HUD</button>
     </section>
     <section class="cams" aria-label="Camera alerts">
-      <h2>Speed camera alerts</h2>
+      <div class="lang seg" role="group" aria-label="Country and language" data-ta="langaria">
+        <button id="l-en" aria-pressed="true">UK · English</button>
+        <button id="l-it" aria-pressed="false">Italia · Italiano</button>
+      </div>
+      <h2 data-t="alerts_h">Speed camera alerts</h2>
       <div class="chips">
-        <button data-p="alerts" aria-pressed="true">Alerts</button>
-        <button data-p="sound" aria-pressed="true">Beep</button>
-        <button data-p="voice" aria-pressed="true">Voice</button>
-        <button data-p="mobile" aria-pressed="true">Mobile van sites</button>
-        <button data-p="uk" aria-pressed="true">Rest of UK</button>
-        <button data-p="it" aria-pressed="true">Italy</button>
-        <button data-p="dormant" aria-pressed="false">Dormant sites</button>
+        <button data-p="alerts" aria-pressed="true" data-t="c_alerts">Alerts</button>
+        <button data-p="sound" aria-pressed="true" data-t="c_beep">Beep</button>
+        <button data-p="voice" aria-pressed="true" data-t="c_voice">Voice</button>
+        <button data-p="mobile" aria-pressed="true" data-t="c_mobile">Mobile van sites</button>
+        <button data-p="uk" aria-pressed="true" data-t="c_uk">Rest of UK</button>
+        <button data-p="it" aria-pressed="true" data-t="c_it">Italy</button>
+        <button data-p="dormant" aria-pressed="false" data-t="c_dormant">Dormant sites</button>
         <button class="demo" id="demo">Try a simulated drive</button>
       </div>
-      <p class="note" id="camnote"></p>
-      <p class="note">Speed comes from your phone's GPS and can trail the car's speedo by a second. The screen stays awake while it runs. Mount the phone before you drive.</p>
+      <div id="camnote"></div>
+      <p class="note" data-t="foot">Speed comes from your phone's GPS and can trail the car's speedo by a second. The screen stays awake while it runs. Mount the phone before you drive.</p>
     </section>
   </div>
 </main>
@@ -190,8 +197,41 @@ const ZONES=[
   {n:'Parkhouse Road, Glasgow',lim:null,buf:150,al:1,p:[[55.807081,-4.364612],[55.807810,-4.349543]]},
   {n:'Auchinairn Road, Bishopbriggs',lim:null,buf:150,al:1,p:[[55.896589,-4.227824],[55.897726,-4.212150]]}
 ];
-const TYPE={F:'Fixed speed camera',M:'Mobile camera site',R:'Red light camera',D:'Red light and speed camera',A:'Average speed camera'};
-const SAY={F:'Fixed speed camera ahead',M:'Mobile camera site ahead',R:'Red light camera ahead',D:'Red light and speed camera ahead',A:'Average speed camera ahead'};
+const TYPE={F:1,M:1,R:1,D:1,A:1};
+// Interface text. "en" goes with the UK summary, "it" with the Italian one.
+const L10N={
+  en:{title:'Speedometer',doc:'GPS Speedometer',units:'Speed units',langaria:'Country and language',zone:'Average speed zone',youravg:'Your average',
+    press:'Press Start to begin',top:'Top speed',avg:'Average',dist:'Distance',time:'Trip time',start:'Start',stop:'Stop',reset:'Reset',
+    hudtip:'Mirror the display for a windscreen reflection',alerts_h:'Speed camera alerts',c_alerts:'Alerts',c_beep:'Beep',c_voice:'Voice',
+    c_mobile:'Mobile van sites',c_uk:'Rest of UK',c_it:'Italy',c_dormant:'Dormant sites',demo:'Try a simulated drive',demostop:'Stop simulated drive',
+    foot:"Speed comes from your phone's GPS and can trail the car's speedo by a second. The screen stays awake while it runs. Mount the phone before you drive.",
+    type:{F:'Fixed speed camera',M:'Mobile camera site',R:'Red light camera',D:'Red light and speed camera',A:'Average speed camera'},
+    say:{F:'Fixed speed camera ahead',M:'Mobile camera site ahead',R:'Red light camera ahead',D:'Red light and speed camera ahead',A:'Average speed camera ahead'},
+    over:'Over the limit, slow down',dormant:' (dormant)',nolim:'Limit not listed',nsl:'National limit',limword:'limit',
+    simulated:'Simulated drive, not real GPS',ahead:'Camera ahead',next:d=>`Next camera ${d}`,looking:'Looking for GPS…',nosignal:'No GPS signal yet',
+    still:'Still looking for GPS…',lost:'GPS signal lost',stopped:'Stopped',
+    denied:'Location access was refused. Allow location for this page in your browser settings, then press Start. If you opened this inside the Claude app, location is blocked there: open the page in Safari or Chrome, or try the simulated drive.',
+    nogeo:'This browser has no access to GPS.',https:'GPS only works when this page is opened from an https:// address.',notallowed:'This page is not allowed to read your location here.',
+    sayzone:n=>`Average speed zone, ${n.replace('–','to')}`,sayNsl:', national speed limit',sayMph:l=>`, ${l} limit`,sayKmh:l=>`, ${l} kilometre an hour limit`,
+    src:{O:'OpenStreetMap',S:'Surrey County Council',L:'Leeds City Council',T:'TfL 2019 list'},voice:'en-GB',locale:'en-GB'},
+  it:{title:'Tachimetro',doc:'Tachimetro GPS',units:'Unità di velocità',langaria:'Paese e lingua',zone:'Zona a velocità media',youravg:'La tua media',
+    press:'Premi Avvia per iniziare',top:'Velocità max',avg:'Media',dist:'Distanza',time:'Tempo di viaggio',start:'Avvia',stop:'Ferma',reset:'Azzera',
+    hudtip:'Specchia lo schermo per il riflesso sul parabrezza',alerts_h:'Avvisi autovelox',c_alerts:'Avvisi',c_beep:'Bip',c_voice:'Voce',
+    c_mobile:'Postazioni mobili',c_uk:'Regno Unito',c_it:'Italia',c_dormant:'Siti non attivi',demo:'Prova una guida simulata',demostop:'Ferma la guida simulata',
+    foot:"La velocità arriva dal GPS del telefono e può essere in ritardo di un secondo rispetto al tachimetro dell'auto. Lo schermo resta acceso mentre è in funzione. Fissa il telefono prima di partire.",
+    type:{F:'Autovelox fisso',M:'Postazione mobile',R:'Telecamera semaforo rosso',D:'Semaforo rosso e velocità',A:'Tutor / velocità media'},
+    say:{F:'Autovelox fisso più avanti',M:'Postazione mobile più avanti',R:'Telecamera semaforo rosso più avanti',D:'Semaforo rosso e autovelox più avanti',A:'Tutor più avanti'},
+    over:'Oltre il limite, rallenta',dormant:' (non attivo)',nolim:'Limite non indicato',nsl:'Limite nazionale',limword:'limite',
+    simulated:'Guida simulata, non è GPS reale',ahead:'Autovelox più avanti',next:d=>`Prossimo autovelox a ${d}`,looking:'Cerco il GPS…',nosignal:'Ancora nessun segnale GPS',
+    still:'Sto ancora cercando il GPS…',lost:'Segnale GPS perso',stopped:'Fermo',
+    denied:"Accesso alla posizione negato. Consenti la posizione per questa pagina nelle impostazioni del browser, poi premi Avvia. Se l'hai aperta dentro l'app di Claude, lì la posizione è bloccata: apri la pagina in Safari o Chrome, oppure prova la guida simulata.",
+    nogeo:'Questo browser non ha accesso al GPS.',https:'Il GPS funziona solo se la pagina è aperta da un indirizzo https://.',notallowed:'Questa pagina non può leggere la tua posizione qui.',
+    sayzone:n=>`Zona a velocità media, ${n}`,sayNsl:', limite nazionale',sayMph:l=>`, limite ${l} miglia orarie`,sayKmh:l=>`, limite ${l}`,
+    src:{O:'OpenStreetMap',S:'Surrey County Council',L:'Leeds City Council',T:'elenco TfL 2019'},voice:'it-IT',locale:'it-IT'}
+};
+let lang='en';
+{const sv=(()=>{try{return localStorage.getItem('spd-lang')}catch(e){return null}})();lang=L10N[sv]?sv:((navigator.language||'').toLowerCase().startsWith('it')?'it':'en')}
+const T=k=>L10N[lang][k]!==undefined?L10N[lang][k]:L10N.en[k];
 // Rest of UK and Italy from OpenStreetMap, loaded from data/cameras-uk.json and data/cameras-it.json:
 // same layout with region 'UK' or 'IT' at index 1 and source 'O' at index 8. UK limits are mph, Italian limits km/h.
 let EXTRA=[],ALL=CAMS;const SETS={};
@@ -237,11 +277,12 @@ function fmtDist(m){
   return m<1000?`${Math.round(m/10)*10} m`:`${(m/1000).toFixed(1)} km`;
 }
 function fmtLim(c){
-  const l=c[6];
-  if(l==null)return 'Limit not listed';
-  if(l==='NSL')return 'National limit';
-  if(c[1]==='IT')return unit==='kmh'?`${l} km/h limit`:`${l} km/h · ${Math.round(l/1.609)} mph`;
-  return unit==='mph'?`${l} mph limit`:`${l} mph · ${Math.round(l*1.609)} km/h`;
+  const l=c[6],w=T('limword'),it=lang==='it';
+  if(l==null)return T('nolim');
+  if(l==='NSL')return T('nsl');
+  const mine=c[1]==='IT'?'km/h':'mph',main=it?`${w} ${l} ${mine}`:`${l} ${mine} ${w}`;
+  if(c[1]==='IT')return unit==='kmh'?main:`${l} km/h · ${Math.round(l/1.609)} mph`;
+  return unit==='mph'?main:`${l} mph · ${Math.round(l*1.609)} km/h`;
 }
 const overLimit=c=>typeof c[6]==='number'&&(c[1]==='IT'?disp*3.6>c[6]+1:disp*2.236936>c[6]+0.5);
 
@@ -260,7 +301,7 @@ function render(){
 
 function setStatus(acc,txt){
   const dot=$('dot'),s=$('stxt');
-  if(mode==='demo'&&!txt){dot.className='dot warn';s.textContent='Simulated drive, not real GPS';return}
+  if(mode==='demo'&&!txt){dot.className='dot warn';s.textContent=T('simulated');return}
   if(acc!=null)dot.className='dot '+(acc<=15?'ok':acc<=35?'warn':'bad');
   else if(txt)dot.className='dot'+(mode?' warn':'');
   s.textContent=txt||(acc!=null?`GPS ±${Math.round(acc)} m`:'');
@@ -279,16 +320,16 @@ function beep(n,f){
 }
 function say(t){
   if(!prefs.voice||!('speechSynthesis' in window))return;
-  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-GB';u.rate=1.05;speechSynthesis.speak(u)}catch(e){}
+  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang=T('voice');u.rate=1.05;speechSynthesis.speak(u)}catch(e){}
 }
-const sayLim=c=>{const l=c[6];return l==null?'':l==='NSL'?', national speed limit':c[1]==='IT'?`, ${l} kilometre an hour limit`:`, ${l} limit`};
+const sayLim=c=>{const l=c[6];return l==null?'':l==='NSL'?T('sayNsl'):c[1]==='IT'?T('sayKmh')(l):T('sayMph')(l)};
 
 // ---- camera alerts ----
 function findAhead(lat,lon,v){
   let best=null;
   for(let i=0;i<ALL.length;i++){
     const c=ALL[i];
-    if(c[8]==='O'&&!prefs[c[1]==='IT'?'it':'uk'])continue;
+    if((c[1]==='UK'&&!prefs.uk)||(c[1]==='IT'&&!prefs.it))continue;
     if(c[7]&&!prefs.dormant)continue;
     if(c[5]==='M'&&!prefs.mobile)continue;
     if(Math.abs(c[3]-lat)>.05||Math.abs(c[4]-lon)>.09)continue;
@@ -326,26 +367,26 @@ function camCheck(lat,lon,v){
   if(b&&(b.d<=R||(active&&active.i===b.i&&b.d<=R+150))){
     const c=b.c,isNew=!active||active.i!==b.i;
     active={i:b.i,c};
-    if(isNew&&!recent.has(b.i)){recent.set(b.i,now);beep(2,880);say(`${SAY[c[5]]}${sayLim(c)}`)}
+    if(isNew&&!recent.has(b.i)){recent.set(b.i,now);beep(2,880);say(`${T('say')[c[5]]}${sayLim(c)}`)}
     const over=overLimit(c);
     $('alert').hidden=false;
     $('alert').classList.toggle('over',over);
     $('asign').className='sign'+(c[6]==='NSL'?' nsl':'');
     $('asign').textContent=typeof c[6]==='number'?c[6]:'';
-    $('atype').textContent=over?'Over the limit, slow down':TYPE[c[5]]+(c[7]?' (dormant)':'');
-    $('aname').textContent=c[8]==='O'?`${c[0]} · OpenStreetMap`:c[0];
+    $('atype').textContent=over?T('over'):T('type')[c[5]]+(c[7]?T('dormant'):'');
+    $('aname').textContent=c[8]?`${c[0]} · ${[...String(c[8])].map(x=>T('src')[x]).filter(Boolean).join(' + ')}`:c[0];
     $('adist').textContent=fmtDist(b.d);
     $('alim').textContent=fmtLim(c);
     $('spd').classList.toggle('over',over);
     if(over&&now-lastWarn>4000){lastWarn=now;beep(3,1320)}
-    if(mode==='gps')setStatus(lastAcc,'Camera ahead');
+    if(mode==='gps')setStatus(lastAcc,T('ahead'));
   }else{
     if(active)recent.set(active.i,now);
     clearAlert();
-    if(b&&mode==='gps')setStatus(lastAcc,`Next camera ${fmtDist(b.d)}`);
+    if(b&&mode==='gps')setStatus(lastAcc,T('next')(fmtDist(b.d)));
   }
   const z=zoneAt(lat,lon,v);
-  if(z&&zoneOn!==z){zoneOn=z;zoneT0=now;zoneD0=dist;beep(1,660);say(`Average speed zone, ${z.n.replace('–','to')}`)}
+  if(z&&zoneOn!==z){zoneOn=z;zoneT0=now;zoneD0=dist;beep(1,660);say(T('sayzone')(z.n))}
   if(!z)zoneOn=null;
   $('zone').hidden=!zoneOn;
   if(zoneOn){
@@ -388,9 +429,9 @@ function onPos(p){
 function onErr(e){
   if(e.code===1){
     stop();
-    showMsg('Location access was refused. Allow location for this page in your browser settings, then press Start. If you opened this inside the Claude app, location is blocked there: open the page in Safari or Chrome, or try the simulated drive.');
-  }else if(e.code===2){setStatus(null,'No GPS signal yet')}
-  else{setStatus(null,'Still looking for GPS…')}
+    showMsg(T('denied'));
+  }else if(e.code===2){setStatus(null,T('nosignal'))}
+  else{setStatus(null,T('still'))}
 }
 
 async function keepAwake(){try{if('wakeLock' in navigator&&document.visibilityState==='visible'){wake=await navigator.wakeLock.request('screen')}}catch(e){wake=null}}
@@ -400,32 +441,32 @@ function run(on){
   const b=$('go');
   if(on&&tick===null){runStart=performance.now();tick=setInterval(loop,500);keepAwake()}
   if(!on&&tick!==null){elapsed=tripMs();clearInterval(tick);tick=null;releaseWake()}
-  b.textContent=on?'Stop':'Start';b.classList.toggle('on',on);
+  b.textContent=on?T('stop'):T('start');b.classList.toggle('on',on);
   const d=$('demo');d.classList.toggle('on',on&&mode==='demo');
-  d.textContent=on&&mode==='demo'?'Stop simulated drive':'Try a simulated drive';
+  d.textContent=on&&mode==='demo'?T('demostop'):T('demo');
 }
 function loop(){
   $('time').textContent=fmt(tripMs());
-  if(mode==='gps'&&lastFix&&performance.now()-lastFix>6000){setStatus(null,'GPS signal lost');$('dot').className='dot bad'}
+  if(mode==='gps'&&lastFix&&performance.now()-lastFix>6000){setStatus(null,T('lost'));$('dot').className='dot bad'}
 }
 function resetNav(){last=null;lastFix=0;heading=null;headFrom=null;recent.clear();zoneOn=null;clearAlert();$('zone').hidden=true}
 
 function toTop(){try{window.scrollTo({top:0,behavior:'smooth'})}catch(e){window.scrollTo(0,0)}}
 function start(){
   hideMsg();unlockAudio();toTop();
-  if(!('geolocation' in navigator)){showMsg('This browser has no access to GPS.');return}
-  if(!window.isSecureContext){showMsg('GPS only works when this page is opened from an https:// address.');return}
+  if(!('geolocation' in navigator)){showMsg(T('nogeo'));return}
+  if(!window.isSecureContext){showMsg(T('https'));return}
   stop(true);
   mode='gps';resetNav();
   try{watchId=navigator.geolocation.watchPosition(onPos,onErr,{enableHighAccuracy:true,maximumAge:0,timeout:15000})}
-  catch(e){mode=null;showMsg('This page is not allowed to read your location here.');return}
-  run(true);setStatus(null,'Looking for GPS…');
+  catch(e){mode=null;showMsg(T('notallowed'));return}
+  run(true);setStatus(null,T('looking'));
 }
 function stop(quiet){
   if(watchId!=null){try{navigator.geolocation.clearWatch(watchId)}catch(e){}watchId=null}
   if(demoT){clearInterval(demoT);demoT=null}
   mode=null;run(false);disp=0;render();resetNav();
-  if(!quiet)setStatus(null,'Stopped');
+  if(!quiet)setStatus(null,T('stopped'));
 }
 
 // Simulated drive west along Great Western Road, Glasgow, past the fixed camera near Knightscliffe Avenue (30 mph)
@@ -471,25 +512,57 @@ document.querySelectorAll('.chips [data-p]').forEach(b=>b.addEventListener('clic
 }));
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&mode)keepAwake()});
 
+function link(href,text){const a=document.createElement('a');a.href=href;a.textContent=text;a.target='_blank';a.rel='noopener';return a}
+function para(parent,...parts){const p=document.createElement('p');p.className='note';p.append(...parts);parent.append(p);return p}
 function updateNote(){
-  const fmtDay=d=>{const x=new Date(d+'T12:00:00');return isNaN(x)?d:x.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})};
+  const fmtDay=d=>{const x=new Date(d+'T12:00:00');return isNaN(x)?(d||'–'):x.toLocaleDateString(T('locale'),{day:'numeric',month:'long',year:'numeric'})};
+  const box=$('camnote');box.replaceChildren();
+  const osmCredit=()=>link('https://www.openstreetmap.org/copyright','© OpenStreetMap contributors');
+  const cnt=(arr,f)=>arr.filter(f).length;
+  const b=t=>{const e=document.createElement('b');e.textContent=t;return e};
+  if(lang==='it'){
+    const S=SETS.it;
+    if(!S){para(box,b('Italia'),' — elenco autovelox in caricamento…');return}
+    const c=S.cams,lim=cnt(c,x=>x[6]!=null),road=cnt(c,x=>x[9]==='r');
+    para(box,b('Italia'),`: ${c.length} autovelox e telecamere da OpenStreetMap (${cnt(c,x=>x[5]==='F')} autovelox fissi, ${cnt(c,x=>x[5]==='A')} Tutor o velocità media, ${cnt(c,x=>x[5]==='R')} semafori rossi). Il limite di velocità è noto per ${lim} (${road} ricavati dalla strada su cui si trova l'autovelox) ed è indicato in km/h. Aggiornato il ${fmtDay(S.date)}, controllato ogni settimana.`);
+    para(box,"OpenStreetMap è compilato da volontari: gli autovelox fissi sono ben coperti, i controlli mobili quasi per niente e i Tutor solo in parte. L'elenco ufficiale del Ministero (velox.mit.gov.it) non indica dove si trovano i dispositivi, e i controlli mobili della Polizia Stradale sono pubblicati solo per strada, non per punto preciso: per questo non sono inclusi. Rispetta sempre la segnaletica. Dati ",osmCredit(),'.');
+    return;
+  }
   const n=t=>CAMS.filter(c=>c[5]===t&&!c[7]).length,dorm=CAMS.filter(c=>c[7]).length;
-  const note=$('camnote');
-  note.textContent=`${CAMS.length-dorm} active camera locations from Police Scotland Safety Cameras: ${n('F')} fixed, ${n('M')} mobile van sites, ${n('R')+n('D')} red light. Plus ${dorm} dormant sites, off unless you switch them on. Mobile sites are places vans use, not where a van is right now. Average speed zones use the official start and end points; on the A9, A77, A90 and A82/A85 the route between them is approximate. Temporary roadworks cameras aren't included, so always watch the signs. List updated ${fmtDay(DATA_DATE)}, checked weekly (last ${fmtDay(CHECKED)}). Source: `;
-  const a=document.createElement('a');a.href='https://www.safetycameras.gov.scot/cameras/safety-camera-locations/';a.textContent='safetycameras.gov.scot';a.target='_blank';a.rel='noopener';
-  note.append(a,'.');
-  const o=document.createElement('a');o.href='https://www.openstreetmap.org/copyright';o.textContent='© OpenStreetMap contributors';o.target='_blank';o.rel='noopener';
-  const ex=(k,t)=>SETS[k].cams.filter(c=>c[5]===t).length;
-  if(SETS.uk)note.append(` Rest of UK: ${SETS.uk.cams.length} cameras in England, Wales and Northern Ireland (${ex('uk','F')} speed, ${ex('uk','A')} average speed, ${ex('uk','R')} red light) from OpenStreetMap, updated ${fmtDay(SETS.uk.date)}.`);
-  if(SETS.it)note.append(` Italy: ${SETS.it.cams.length} cameras (${ex('it','F')} autovelox, ${ex('it','A')} Tutor or average speed, ${ex('it','R')} red light) from OpenStreetMap, updated ${fmtDay(SETS.it.date)}, with limits in km/h. The ministry's official autovelox list isn't included yet.`);
-  if(SETS.uk||SETS.it)note.append(' Volunteers map these, so fixed cameras are well covered but mobile checks mostly aren\'t. Data ',o,'.');
+  para(box,b('Scotland'),`: ${CAMS.length-dorm} active camera locations from Police Scotland Safety Cameras: ${n('F')} fixed, ${n('M')} mobile van sites, ${n('R')+n('D')} red light, plus ${dorm} dormant sites (off unless you switch them on). Mobile sites are places vans use, not where a van is right now. Average speed zones use the official start and end points; on the A9, A77, A90 and A82/A85 the route between them is approximate. List updated ${fmtDay(DATA_DATE)}, checked weekly (last ${fmtDay(CHECKED)}). Source: `,link('https://www.safetycameras.gov.scot/cameras/safety-camera-locations/','safetycameras.gov.scot'),'.');
+  const S=SETS.uk;
+  if(S){
+    const c=S.cams,has=l=>cnt(c,x=>String(x[8]).includes(l)),only=cnt(c,x=>!String(x[8]).includes('O'));
+    const lim=cnt(c,x=>x[6]!=null),road=cnt(c,x=>x[9]==='r');
+    const off=[['S','Surrey County Council'],['L','Leeds City Council'],['T',"Transport for London's 2019 list"]].filter(([l])=>has(l)).map(([l,nm])=>`${nm} (${has(l)})`);
+    para(box,b('England, Wales and Northern Ireland'),`: ${c.length} cameras (${cnt(c,x=>x[5]==='F')} speed, ${cnt(c,x=>x[5]==='A')} average speed, ${cnt(c,x=>x[5]==='R')} red light${cnt(c,x=>x[5]==='M')?`, ${cnt(c,x=>x[5]==='M')} mobile site${cnt(c,x=>x[5]==='M')===1?'':'s'}`:''}), combined from OpenStreetMap (${has('O')})${off.length?' and '+off.join(', '):''}${only?`; ${only} appear only in the official lists`:''}. ${lim} have a speed limit (${road} taken from the road the camera is on). Updated ${fmtDay(S.date)}.`);
+    para(box,"OpenStreetMap is mapped by volunteers, so fixed cameras are well covered but mobile vans mostly aren't, and the TfL list dates from 2019. Temporary roadworks cameras aren't included anywhere, so always watch the signs. Data ",osmCredit(),'.');
+  }
 }
+function applyLang(){
+  document.documentElement.lang=lang;document.title=T('doc');
+  document.querySelectorAll('[data-t]').forEach(e=>{e.textContent=T(e.dataset.t)});
+  document.querySelectorAll('[data-ta]').forEach(e=>e.setAttribute('aria-label',T(e.dataset.ta)));
+  document.querySelectorAll('[data-tt]').forEach(e=>e.title=T(e.dataset.tt));
+  $('l-en').setAttribute('aria-pressed',String(lang==='en'));$('l-it').setAttribute('aria-pressed',String(lang==='it'));
+  run(tick!==null);
+  if(tick===null)setStatus(null,T('press'));
+  updateNote();
+  if(last)camCheck(last.lat,last.lon,disp);
+}
+function setLang(l){
+  lang=l;try{localStorage.setItem('spd-lang',l)}catch(e){}
+  setUnit(l==='it'?'kmh':'mph'); // each country's own units; the switch at the top still changes them
+  applyLang();
+}
+$('l-en').addEventListener('click',()=>setLang('en'));
+$('l-it').addEventListener('click',()=>setLang('it'));
 updateNote();
 // Load each region, then rebuild the list in a fixed order (Scotland, rest of UK, Italy) so positions stay stable.
 [['uk','UK','data/cameras-uk.json'],['it','IT','data/cameras-it.json']].forEach(([k,code,url])=>{
   fetch(url).then(r=>r.ok?r.json():null).then(j=>{
     if(!j||!Array.isArray(j.cameras)||!j.cameras.length)return;
-    const cams=j.cameras.filter(c=>Array.isArray(c)&&typeof c[3]==='number'&&typeof c[4]==='number').map(c=>{const r=c.slice(0,9);r[0]=String(r[0]);r[1]=code;r[8]='O';if(!TYPE[r[5]])r[5]='F';if(typeof r[6]!=='number'&&r[6]!=='NSL')r[6]=null;return r});
+    const cams=j.cameras.filter(c=>Array.isArray(c)&&typeof c[3]==='number'&&typeof c[4]==='number').map(c=>{const r=c.slice(0,10);r[0]=String(r[0]);r[1]=code;r[8]=String(r[8]||'O').replace(/[^OSLT]/g,'')||'O';r[9]=r[9]==='r'?'r':'';if(!TYPE[r[5]])r[5]='F';if(typeof r[6]!=='number'&&r[6]!=='NSL')r[6]=null;return r});
     SETS[k]={cams,date:String(j.updated||'')};
     EXTRA=[].concat(SETS.uk?SETS.uk.cams:[],SETS.it?SETS.it.cams:[]);
     ALL=CAMS.concat(EXTRA);recent.clear();active=null;updateNote();
@@ -497,8 +570,10 @@ updateNote();
   }).catch(()=>{});
 });
 syncChips();
+if(!store.get('spd-unit')&&lang==='it')unit='kmh'; // first visit in Italian: km/h
 setUnit(unit);
 setHud(store.get('spd-hud')==='1');
+applyLang();
 }
 </script>
 </body>

@@ -1,17 +1,30 @@
 #!/usr/bin/env python3
-"""Refresh speed cameras from OpenStreetMap for the rest of the UK and for Italy.
+"""Build the rest-of-UK and Italy camera lists by combining every source we can reach.
 
 Run weekly by .github/workflows/refresh-cameras.yml, or by hand:
-    python3 scripts/refresh_osm.py
+    python3 scripts/refresh_osm.py          # both regions
+    python3 scripts/refresh_osm.py it       # one region (uk or it)
 
-Scotland is left out of the UK file: it uses the official Police Scotland list instead.
+Sources
+- OpenStreetMap (both regions): speed cameras, red light cameras and average speed
+  camera points. Data (c) OpenStreetMap contributors, ODbL
+  (https://www.openstreetmap.org/copyright).
+- Official UK council / TfL lists with coordinates, merged into the UK list:
+  Surrey County Council and Leeds City Council (live ArcGIS map services) and the
+  Transport for London camera list (FOI release, December 2019).
+- Speed limits: taken from the camera itself, the official list, or, when neither
+  has one, the OpenStreetMap road the camera sits on (only when that's unambiguous).
+
+Scotland is left out of the UK file: it uses the official Police Scotland list.
 UK limits are stored in mph, Italian limits in km/h.
-Data (c) OpenStreetMap contributors, available under the Open Database Licence
-(https://www.openstreetmap.org/copyright).
 
-If the OpenStreetMap servers are busy or a result looks wrong, that region's
-previous file (data/cameras-uk.json, data/cameras-it.json) is kept and the script exits normally with a warning, so
-the rest of the weekly refresh still runs.
+If a source fails it is skipped with a warning. If OpenStreetMap itself fails or a
+region's result looks too small, that region's previous file is kept.
+
+Output layout per camera:
+  [name, region "UK"/"IT", "", lat, lon, type F/A/R/M, limit, 0, sources, limit_origin]
+  sources: letters, O = OpenStreetMap, S = Surrey, L = Leeds, T = TfL
+  limit_origin: "c" camera/official data, "r" from the road, "" unknown
 """
 import datetime
 import json
@@ -19,7 +32,9 @@ import math
 import os
 import pathlib
 import re
+import subprocess
 import sys
+import tempfile
 import time
 import urllib.parse
 import urllib.request
@@ -42,24 +57,37 @@ area{area}->.a;
 out {out};
 node(r);
 out {out};"""
+ROAD_CLASSES = "motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|road"
 
 REGIONS = [
     {   # England, Wales and Northern Ireland; Scotland comes from Police Scotland
         "key": "uk", "file": "cameras-uk.json", "label": "rest of UK", "code": "UK", "unit": "mph", "min": 2000,
         "area": '["ISO3166-1"="GB"][admin_level=2]', "exclude": '["ISO3166-2"="GB-SCT"]', "exclude_min": 50,
+        "official": True,
     },
     {
         "key": "it", "file": "cameras-it.json", "label": "Italy", "code": "IT", "unit": "kmh", "min": 1000,
-        "area": '["ISO3166-1"="IT"][admin_level=2]', "exclude": None,
+        "area": '["ISO3166-1"="IT"][admin_level=2]', "exclude": None, "official": False,
     },
 ]
 
 TYPE_BY_ENFORCEMENT = {"average_speed": "A", "traffic_signals": "R", "maxspeed": "F"}
-DEFAULT_NAME = {"F": "Speed camera", "A": "Average speed camera", "R": "Red light camera"}
+DEFAULT_NAME = {"F": "Speed camera", "A": "Average speed camera", "R": "Red light camera", "M": "Mobile camera site"}
+RANK = {"A": 4, "R": 3, "F": 2, "M": 1}
+
+UK_LIMITS = {10, 15, 20, 30, 40, 50, 60, 70}
+IT_LIMITS = {10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 130, 150}
+IT_IMPLICIT = {"it:urban": 50, "it:rural": 90, "it:trunk": 110, "it:motorway": 130}
 
 
 def warn(msg):
     print(f"::warning::{msg}")
+
+
+def http_get(url, timeout=120):
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read()
 
 
 def overpass(query):
@@ -69,7 +97,7 @@ def overpass(query):
         for attempt in range(3):
             try:
                 req = urllib.request.Request(url, data=body, headers={"User-Agent": USER_AGENT})
-                with urllib.request.urlopen(req, timeout=360) as r:
+                with urllib.request.urlopen(req, timeout=660) as r:
                     data = json.loads(r.read().decode("utf-8"))
                 if data.get("remark", "").lower().startswith(("runtime error", "error")):
                     raise RuntimeError(data["remark"])
@@ -80,11 +108,6 @@ def overpass(query):
                 print(f"{url} attempt {attempt + 1} failed: {e}; waiting {wait}s")
                 time.sleep(wait)
     raise RuntimeError(f"All Overpass servers failed: {last}")
-
-
-UK_LIMITS = {10, 15, 20, 30, 40, 50, 60, 70}
-IT_LIMITS = {10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 130, 150}
-IT_IMPLICIT = {"it:urban": 50, "it:rural": 90, "it:trunk": 110, "it:motorway": 130}
 
 
 def parse_limit(value, unit="mph"):
@@ -120,6 +143,34 @@ def distance_m(lat1, lon1, lat2, lon2):
     return 12742000 * math.asin(math.sqrt(x * x + math.cos(r(lat1)) * math.cos(r(lat2)) * y * y))
 
 
+def seg_distance_m(lat, lon, a, b):
+    k = math.cos(math.radians(lat)) * 111320
+    ax, ay = (a[1] - lon) * k, (a[0] - lat) * 110540
+    bx, by = (b[1] - lon) * k, (b[0] - lat) * 110540
+    dx, dy = bx - ax, by - ay
+    l2 = dx * dx + dy * dy
+    t = 0 if not l2 else max(0, min(1, -(ax * dx + ay * dy) / l2))
+    return math.hypot(ax + t * dx, ay + t * dy)
+
+
+class Grid:
+    """Tiny spatial index: items bucketed by cell (degrees)."""
+    def __init__(self, cell=0.01):
+        self.cell, self.cells = cell, {}
+
+    def key(self, lat, lon):
+        return int(math.floor(lat / self.cell)), int(math.floor(lon / self.cell))
+
+    def add(self, lat, lon, item):
+        self.cells.setdefault(self.key(lat, lon), []).append(item)
+
+    def near(self, lat, lon):
+        ky, kx = self.key(lat, lon)
+        for dy in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                yield from self.cells.get((ky + dy, kx + dx), [])
+
+
 def label(tags, kind):
     for key in ("name", "description", "ref"):
         if tags.get(key):
@@ -127,10 +178,13 @@ def label(tags, kind):
     return DEFAULT_NAME[kind]
 
 
-def build(elements, excluded, code="UK", unit="mph"):
+# ---------- OpenStreetMap cameras ----------
+
+def build(elements, excluded, unit="mph"):
+    """Camera dicts from Overpass elements, minus anything in the excluded set."""
     skip = {(e["type"], e["id"]) for e in excluded}
     nodes = {e["id"]: e for e in elements if e["type"] == "node"}
-    points = {}  # node id -> [name, area, la, lat, lon, type, limit, dormant, source]
+    points = {}
 
     def add(node_id, kind, tags, extra_tags=None):
         n = nodes.get(node_id)
@@ -140,10 +194,10 @@ def build(elements, excluded, code="UK", unit="mph"):
         merged.update(tags or {})
         limit = parse_limit(merged.get("maxspeed"), unit)
         old = points.get(node_id)
-        rank = {"A": 3, "R": 2, "F": 1}
-        if old and rank[old[5]] >= rank[kind] and (old[6] is not None or limit is None):
+        if old and RANK[old["kind"]] >= RANK[kind] and (old["limit"] is not None or limit is None):
             return
-        points[node_id] = [label(merged, kind), code, "", round(n["lat"], 6), round(n["lon"], 6), kind, limit, 0, "O"]
+        points[node_id] = {"name": label(merged, kind), "lat": round(n["lat"], 6), "lon": round(n["lon"], 6),
+                           "kind": kind, "limit": limit, "src": "O", "lo": "c" if limit is not None else ""}
 
     for e in elements:
         if e["type"] == "node" and e.get("tags", {}).get("highway") == "speed_camera":
@@ -160,26 +214,229 @@ def build(elements, excluded, code="UK", unit="mph"):
         roles = ("device", "from") if kind == "A" else ("device",)
         for m in e.get("members", []):
             if m["type"] == "node" and m.get("role") in roles:
-                node_tags = nodes.get(m["ref"], {}).get("tags", {})
-                add(m["ref"], kind, node_tags, rt)
+                add(m["ref"], kind, nodes.get(m["ref"], {}).get("tags", {}), rt)
 
-    # Merge points mapped twice a few metres apart.
     out = []
-    for p in sorted(points.values(), key=lambda p: (p[3], p[4])):
-        if any(q[5] == p[5] and abs(q[3] - p[3]) < 0.0003 and distance_m(q[3], q[4], p[3], p[4]) < 20 for q in out[-30:]):
-            continue
+    for p in sorted(points.values(), key=lambda p: (p["lat"], p["lon"])):
+        if any(q["kind"] == p["kind"] and abs(q["lat"] - p["lat"]) < 0.0003 and
+               distance_m(q["lat"], q["lon"], p["lat"], p["lon"]) < 20 for q in out[-30:]):
+            continue  # same camera mapped twice
         out.append(p)
     return out
 
 
-def set_output(name, value):
-    path = os.environ.get("GITHUB_OUTPUT")
-    if path:
-        with open(path, "a") as f:
-            f.write(f"{name}={value}\n")
+# ---------- speed limits from the road ----------
+
+def fill_limits_from_roads(cams, unit, chunk=350, radius=25, fetch=None):
+    """For cameras with no limit, use the maxspeed of the road they sit on, if unambiguous."""
+    todo = [c for c in cams if c["limit"] is None]
+    if not todo:
+        return 0
+    fetch = fetch or overpass
+    ways = {}
+    for i in range(0, len(todo), chunk):
+        part = todo[i:i + chunk]
+        clauses = "".join(
+            f'way(around:{radius},{c["lat"]},{c["lon"]})["highway"~"^({ROAD_CLASSES})(_link)?$"]["maxspeed"];'
+            for c in part)
+        try:
+            for w in fetch(f"[out:json][timeout:300];({clauses});out tags geom;"):
+                if w.get("geometry"):
+                    ways[w["id"]] = w
+        except Exception as e:
+            warn(f"Road speed limit lookup failed for one batch: {e}")
+        if fetch is overpass:
+            time.sleep(3)
+    grid = Grid(0.005)
+    for w in ways.values():
+        limit = parse_limit(w.get("tags", {}).get("maxspeed"), unit)
+        if limit is None:
+            continue
+        g = [(p["lat"], p["lon"]) for p in w["geometry"]]
+        for a, b in zip(g, g[1:]):
+            grid.add((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a, b, limit, w["id"]))
+    filled = 0
+    for c in todo:
+        best = {}
+        for a, b, limit, wid in grid.near(c["lat"], c["lon"]):
+            d = seg_distance_m(c["lat"], c["lon"], a, b)
+            if d <= radius and d < best.get(wid, (1e9,))[0]:
+                best[wid] = (d, limit)
+        if not best:
+            continue
+        ranked = sorted(best.values(), key=lambda x: x[0])
+        d1, l1 = ranked[0]
+        # Skip junctions where another road with a different limit is about as close.
+        if any(l != l1 and d <= d1 * 1.5 + 5 for d, l in ranked[1:]):
+            continue
+        c["limit"], c["lo"] = l1, "r"
+        filled += 1
+    return filled
 
 
-def refresh(region):
+# ---------- official UK sources ----------
+
+def arcgis_points(url):
+    q = urllib.parse.urlencode({"where": "1=1", "outFields": "*", "outSR": "4326", "f": "json", "resultRecordCount": "2000"})
+    data = json.loads(http_get(f"{url}/query?{q}").decode("utf-8"))
+    if "error" in data:
+        raise RuntimeError(data["error"])
+    for f in data.get("features", []):
+        g = f.get("geometry") or {}
+        if "x" in g and "y" in g:
+            yield f.get("attributes", {}), g["y"], g["x"]
+
+
+def kind_from_text(text, default="F"):
+    t = (text or "").lower()
+    if "average" in t or "specs" in t or "avg" in t:
+        return "A"
+    if "red" in t:
+        return "R"
+    if "mobile" in t:
+        return "M"
+    return default
+
+
+def official_surrey():
+    base = "https://sccmaps.surreycc.gov.uk/webmaps/rest/services/Surrey_Interactive_Map/RoadsTransport_SafetyCameras/MapServer/24"
+    out = []
+    for a, lat, lon in arcgis_points(base):
+        try:
+            limit = int(a.get("Limit")) if a.get("Limit") else None
+        except (TypeError, ValueError):
+            limit = None
+        out.append({"name": " ".join(str(a.get("Location") or "Safety camera").split())[:120], "lat": lat, "lon": lon,
+                    "kind": kind_from_text(a.get("CameraType")), "limit": limit if limit in UK_LIMITS else None, "src": "S"})
+    return out
+
+
+def official_leeds():
+    base = "https://mapservices.leeds.gov.uk/arcgis/rest/services/Public/SafetyCameras_Public/MapServer"
+    out = []
+    for a, lat, lon in arcgis_points(base + "/0"):
+        out.append({"name": "Safety camera (Leeds)", "lat": lat, "lon": lon, "kind": "F", "limit": None, "src": "L"})
+    for a, lat, lon in arcgis_points(base + "/2"):
+        out.append({"name": "Mobile camera site (Leeds)", "lat": lat, "lon": lon, "kind": "M", "limit": None, "src": "L"})
+    return out
+
+
+def osgb_to_wgs84(E, N):
+    """OSGB36 National Grid easting/northing -> WGS84 lat/lon (Helmert, ~5 m accuracy)."""
+    a, b, F0 = 6377563.396, 6356256.909, 0.9996012717
+    lat0, lon0, N0, E0 = math.radians(49), math.radians(-2), -100000, 400000
+    e2 = 1 - (b * b) / (a * a)
+    n = (a - b) / (a + b)
+    lat, M = lat0, 0.0
+    while True:
+        lat = (N - N0 - M) / (a * F0) + lat
+        dl, sl = lat - lat0, lat + lat0
+        M = b * F0 * ((1 + n + 1.25 * n**2 + 1.25 * n**3) * dl
+                      - (3 * n + 3 * n**2 + 21 / 8 * n**3) * math.sin(dl) * math.cos(sl)
+                      + (15 / 8 * n**2 + 15 / 8 * n**3) * math.sin(2 * dl) * math.cos(2 * sl)
+                      - (35 / 24 * n**3) * math.sin(3 * dl) * math.cos(3 * sl))
+        if abs(N - N0 - M) < 0.00001:
+            break
+    s, c, t = math.sin(lat), math.cos(lat), math.tan(lat)
+    nu = a * F0 / math.sqrt(1 - e2 * s * s)
+    rho = a * F0 * (1 - e2) / (1 - e2 * s * s) ** 1.5
+    eta2 = nu / rho - 1
+    VII = t / (2 * rho * nu)
+    VIII = t / (24 * rho * nu**3) * (5 + 3 * t * t + eta2 - 9 * t * t * eta2)
+    IX = t / (720 * rho * nu**5) * (61 + 90 * t * t + 45 * t**4)
+    X = 1 / (c * nu)
+    XI = 1 / (c * 6 * nu**3) * (nu / rho + 2 * t * t)
+    XII = 1 / (c * 120 * nu**5) * (5 + 28 * t * t + 24 * t**4)
+    XIIA = 1 / (c * 5040 * nu**7) * (61 + 662 * t * t + 1320 * t**4 + 720 * t**6)
+    dE = E - E0
+    phi = lat - VII * dE**2 + VIII * dE**4 - IX * dE**6
+    lam = lon0 + X * dE - XI * dE**3 + XII * dE**5 - XIIA * dE**7
+    # OSGB36 -> cartesian -> Helmert -> WGS84
+    nu_c = a / math.sqrt(1 - e2 * math.sin(phi) ** 2)
+    x = nu_c * math.cos(phi) * math.cos(lam)
+    y = nu_c * math.cos(phi) * math.sin(lam)
+    z = (1 - e2) * nu_c * math.sin(phi)
+    tx, ty, tz, sc = 446.448, -125.157, 542.060, -20.4894e-6
+    rx, ry, rz = (math.radians(v / 3600) for v in (0.1502, 0.2470, 0.8421))
+    x2 = tx + (1 + sc) * x - rz * y + ry * z
+    y2 = ty + rz * x + (1 + sc) * y - rx * z
+    z2 = tz - ry * x + rx * y + (1 + sc) * z
+    aw, bw = 6378137.0, 6356752.314245
+    e2w = 1 - (bw * bw) / (aw * aw)
+    p = math.hypot(x2, y2)
+    phi2 = math.atan2(z2, p * (1 - e2w))
+    for _ in range(10):
+        nu_w = aw / math.sqrt(1 - e2w * math.sin(phi2) ** 2)
+        phi2 = math.atan2(z2 + e2w * nu_w * math.sin(phi2), p)
+    return math.degrees(phi2), math.degrees(math.atan2(y2, x2))
+
+
+TFL_URL = "https://foi.tfl.gov.uk/FOI-2594-1920/Safety%20Camera%20Locations%20Dec%202019%20V1.pdf"
+
+
+def parse_tfl_text(text):
+    out = []
+    for line in text.splitlines():
+        m = re.search(r"(?<![\d.])(5\d{5}(?:\.\d+)?)\s+(1\d{5}(?:\.\d+)?)(?![\d.])", line)
+        if not m:
+            continue
+        E, N = float(m.group(1)), float(m.group(2))
+        if not (500000 < E < 565000 and 150000 < N < 205000):
+            continue
+        before = re.sub(r"^\s*\S*\d+/\S*\s*", "", line[:m.start()]).strip(" -")
+        kind_text = line[m.end():].strip()
+        if not re.search(r"speed|red|average|specs", kind_text, re.I):
+            continue  # e.g. bus lane or other enforcement
+        lat, lon = osgb_to_wgs84(E, N)
+        name = " ".join(before.split()).title()[:120] or "Safety camera (London)"
+        out.append({"name": name, "lat": round(lat, 6), "lon": round(lon, 6),
+                    "kind": kind_from_text(kind_text), "limit": None, "src": "T"})
+    return out
+
+
+def official_tfl():
+    with tempfile.TemporaryDirectory() as d:
+        pdf = pathlib.Path(d) / "tfl.pdf"
+        pdf.write_bytes(http_get(TFL_URL, timeout=180))
+        txt = subprocess.run(["pdftotext", "-layout", str(pdf), "-"], capture_output=True, text=True, check=True).stdout
+    return parse_tfl_text(txt)
+
+
+def merge_official(cams, official, radius=40):
+    """Mark OSM cameras confirmed by an official list; add official cameras OSM is missing."""
+    grid = Grid(0.002)
+    for c in cams:
+        grid.add(c["lat"], c["lon"], c)
+    added = confirmed = 0
+    for o in official:
+        near = [(distance_m(o["lat"], o["lon"], c["lat"], c["lon"]), c) for c in grid.near(o["lat"], o["lon"])]
+        near = [x for x in near if x[0] <= radius]
+        if near:
+            c = min(near, key=lambda x: x[0])[1]
+            if o["src"] not in c["src"]:
+                c["src"] += o["src"]
+            if o["limit"] is not None:
+                c["limit"], c["lo"] = o["limit"], "c"  # official limit wins
+            if RANK.get(o["kind"], 0) > RANK.get(c["kind"], 0) and o["kind"] != "M":
+                c["kind"] = o["kind"]
+            confirmed += 1
+        else:
+            o = dict(o, lo="c" if o["limit"] is not None else "")
+            cams.append(o)
+            grid.add(o["lat"], o["lon"], o)
+            added += 1
+    return added, confirmed
+
+
+# ---------- per region ----------
+
+def to_rows(cams, code):
+    rows = [[c["name"], code, "", round(c["lat"], 6), round(c["lon"], 6), c["kind"], c["limit"], 0, c["src"], c.get("lo", "")]
+            for c in cams]
+    return sorted(rows, key=lambda r: (r[3], r[4]))
+
+
+def refresh(region, stats):
     out_file = DATA / region["file"]
     previous = json.loads(out_file.read_text(encoding="utf-8")) if out_file.exists() else {"cameras": []}
     keep = f"keeping the previous {region['label']} list"
@@ -192,26 +449,41 @@ def refresh(region):
     if region["exclude"] and len(excluded) < region["exclude_min"]:
         warn(f"Exclusion list for {region['label']} looks incomplete ({len(excluded)} items); {keep}.")
         return False
-    cameras = build(elements, excluded, region["code"], region["unit"])
-    if len(cameras) < region["min"]:
-        warn(f"Only {len(cameras)} cameras for {region['label']} (expected at least {region['min']}); {keep}.")
+    cams = build(elements, excluded, region["unit"])
+    if len(cams) < region["min"]:
+        warn(f"Only {len(cams)} cameras for {region['label']} (expected at least {region['min']}); {keep}.")
         return False
+    s = {"osm": len(cams), "sources": {}}
 
-    changed = cameras != previous.get("cameras")
-    counts = {}
-    for c in cameras:
-        counts[c[5]] = counts.get(c[5], 0) + 1
-    names = {"F": "speed", "A": "average speed", "R": "red light"}
-    print(f"OpenStreetMap {region['label']}: {len(cameras)} cameras (" + ", ".join(f"{v} {names[k]}" for k, v in sorted(counts.items())) + ")")
+    if region["official"]:
+        for name, fn in (("surrey", official_surrey), ("leeds", official_leeds), ("tfl", official_tfl)):
+            try:
+                pts = fn()
+                added, confirmed = merge_official(cams, pts)
+                s["sources"][name] = {"points": len(pts), "added": added, "confirmed": confirmed}
+                print(f"{name}: {len(pts)} official points, {confirmed} matched OpenStreetMap, {added} added")
+            except Exception as e:
+                warn(f"Official source {name} skipped: {e}")
+                s["sources"][name] = {"error": str(e)[:200]}
+
+    filled = fill_limits_from_roads(cams, region["unit"])
+    s.update(total=len(cams), limits_from_road=filled,
+             with_limit=sum(1 for c in cams if c["limit"] is not None))
+    stats[region["key"]] = s
+    print(f"{region['label']}: {len(cams)} cameras, {s['with_limit']} with a limit ({filled} filled from the road)")
+
+    rows = to_rows(cams, region["code"])
+    changed = rows != previous.get("cameras")
     if changed:
         out_file.write_text(json.dumps({
-            "source": "OpenStreetMap",
-            "licence": "ODbL, (c) OpenStreetMap contributors, https://www.openstreetmap.org/copyright",
+            "source": "OpenStreetMap" + (", Surrey County Council, Leeds City Council, Transport for London (2019)" if region["official"] else ""),
+            "licence": "OpenStreetMap data: ODbL, (c) OpenStreetMap contributors, https://www.openstreetmap.org/copyright",
             "region": region["code"],
             "limit_unit": region["unit"],
             "updated": datetime.date.today().isoformat(),
-            "count": len(cameras),
-            "cameras": cameras,
+            "count": len(rows),
+            "stats": s,
+            "cameras": rows,
         }, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
         print(f"Updated {out_file.relative_to(ROOT)} (was {len(previous.get('cameras', []))} cameras).")
     else:
@@ -219,13 +491,21 @@ def refresh(region):
     return changed
 
 
+def set_output(name, value):
+    path = os.environ.get("GITHUB_OUTPUT")
+    if path:
+        with open(path, "a") as f:
+            f.write(f"{name}={value}\n")
+
+
 def main():
-    only = set(sys.argv[1:])  # e.g. "python3 scripts/refresh_osm.py it" for Italy only
-    changed = False
+    only = set(sys.argv[1:])
+    changed, stats = False, {}
     for region in REGIONS:
         if only and region["key"] not in only:
             continue
-        changed = refresh(region) or changed
+        changed = refresh(region, stats) or changed
+    print(json.dumps(stats, indent=1))
     set_output("osm_changed", str(changed).lower())
 
 

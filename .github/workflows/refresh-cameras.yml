@@ -33,9 +33,12 @@ jobs:
         id: refresh
         run: python3 scripts/refresh.py
 
-      - name: Rest of UK and Italy - download cameras from OpenStreetMap
+      - name: Install PDF reader for the TfL camera list
+        run: sudo apt-get install -y -qq poppler-utils >/dev/null || echo "::warning::poppler-utils not installed; the TfL list will be skipped"
+
+      - name: Rest of UK and Italy - combine OpenStreetMap, council and TfL lists, fill speed limits from roads
         id: osm
-        timeout-minutes: 30
+        timeout-minutes: 45
         run: python3 scripts/refresh_osm.py
 
       - name: Commit changes

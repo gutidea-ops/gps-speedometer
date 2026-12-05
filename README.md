@@ -14,16 +14,26 @@ Open it from an https:// address in Safari or Chrome, allow location access, and
 
 ## Rest of the UK
 
-England, Wales and Northern Ireland have no single official camera list, so those cameras come from OpenStreetMap (`data/cameras-uk.json`): fixed speed cameras, red light cameras and average speed camera start points, with the speed limit where mappers recorded it. Volunteers map these, so fixed cameras are well covered but mobile van sites mostly aren't. Turn them off with the "Rest of UK" switch. Data © OpenStreetMap contributors, available under the Open Database Licence: https://www.openstreetmap.org/copyright
+England, Wales and Northern Ireland have no single official camera list, so `scripts/refresh_osm.py` combines every source with coordinates that we can reach:
+
+- **OpenStreetMap**: fixed speed, red light and average speed cameras (volunteer-mapped; good on fixed cameras, weak on mobile vans).
+- **Surrey County Council** and **Leeds City Council**: their live camera map services (official positions; Surrey also gives limits).
+- **Transport for London**: the camera list TfL released under FOI in December 2019 (official, but dated).
+
+Official points within 40 m of an OpenStreetMap camera confirm it (and their limit wins); others are added. Cameras with no limit get the limit of the road they sit on, when that's unambiguous. Turn the whole set off with the "Rest of UK" switch. Data © OpenStreetMap contributors (ODbL): https://www.openstreetmap.org/copyright
 
 ## Italy
 
-Italian cameras come from OpenStreetMap too (`data/cameras-it.json`): autovelox, Tutor / average speed start points and red light cameras, with limits in km/h (OpenStreetMap's implicit limits such as `IT:urban` = 50 are converted). Turn them off with the "Italy" switch. The ministry's official list of authorised devices (velox.mit.gov.it) isn't included yet. Polizia Stradale's weekly mobile checks are published by road, not by location, so they can't be alerted on.
+Italian cameras come from OpenStreetMap (`data/cameras-it.json`): autovelox, Tutor / average speed start points and red light cameras, with limits in km/h (implicit limits such as `IT:urban` = 50 are converted, and missing limits are taken from the road). Turn them off with the "Italia" switch. Not included: the ministry's register of authorised devices (velox.mit.gov.it) lists who owns which device but not where it is, and Polizia Stradale's weekly mobile checks are published by road, not by location.
+
+## Language
+
+The "UK · English / Italia · Italiano" switch changes the interface, the spoken warnings and the summary at the bottom: English shows Scotland and the rest of the UK, Italian shows Italy. It also sets mph or km/h, which you can still change at the top.
 
 ## Data files
 
 - `data/police-scotland-sites.json` and `data/police-scotland-average.json`: the raw files from safetycameras.gov.scot.
-- `data/cameras-uk.json` and `data/cameras-it.json`: rest-of-UK (limits in mph) and Italian (limits in km/h) cameras from OpenStreetMap, built by `scripts/refresh_osm.py`, same layout plus a source flag.
+- `data/cameras-uk.json` and `data/cameras-it.json`: rest-of-UK (limits in mph) and Italian (limits in km/h) cameras built by `scripts/refresh_osm.py`: `[name, region, "", lat, lon, type F/A/R/M, limit, 0, sources (O=OpenStreetMap, S=Surrey, L=Leeds, T=TfL), limit origin (r = from the road)]`, plus per-source stats.
 - `data/cameras.json`: the Scottish list the app uses, `[name, unit, local authority, lat, lon, type F/M/R/D, limit, dormant]`. The same data is embedded in `index.html`.
 
 ## Weekly refresh
@@ -35,6 +45,6 @@ A GitHub Action (`.github/workflows/refresh-cameras.yml`) runs every Monday at 0
 - If the download fails or looks wrong (fewer than 200 cameras, unknown camera types, coordinates outside Scotland), the run fails, nothing is changed and GitHub emails you.
 - If the average speed routes change, it opens an issue, because those zones are drawn by hand in `index.html`.
 
-- It then runs `scripts/refresh_osm.py` for the rest of the UK and Italy. If the OpenStreetMap servers are busy, it keeps last week's list for that region and carries on.
+- It then runs `scripts/refresh_osm.py` for the rest of the UK and Italy. If the OpenStreetMap servers are busy it keeps last week's list for that region; if a council or TfL source fails, that source is skipped.
 
 To run it straight away: Actions tab → "Refresh camera data" → "Run workflow".
