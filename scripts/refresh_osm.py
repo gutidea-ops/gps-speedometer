@@ -44,6 +44,7 @@ DATA = ROOT / "data"
 ENDPOINTS = [
     "https://overpass-api.de/api/interpreter",
     "https://overpass.private.coffee/api/interpreter",
+    "https://maps.vk.com/osm/tools/overpass/api/interpreter",
 ]
 USER_AGENT = "gps-speedometer-refresh/1.0 (weekly batch; +https://github.com/gutidea-ops/gps-speedometer)"
 
@@ -519,10 +520,16 @@ def set_output(name, value):
 def main():
     only = set(sys.argv[1:])
     changed, stats = False, {}
-    for region in REGIONS:
-        if only and region["key"] not in only:
-            continue
+    todo = [r for r in REGIONS if not only or r["key"] in only]
+    for region in todo:
         changed = refresh(region, stats) or changed
+    # Overpass is often busy for a few minutes: give any region that failed one more go.
+    retry = [r for r in todo if r["key"] not in stats]
+    if retry:
+        print(f"Retrying {', '.join(r['label'] for r in retry)} in 3 minutes")
+        time.sleep(180)
+        for region in retry:
+            changed = refresh(region, stats) or changed
     print(json.dumps(stats, indent=1))
     set_output("osm_changed", str(changed).lower())
 
