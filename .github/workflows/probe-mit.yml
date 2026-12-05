@@ -1,0 +1,33 @@
+name: Probe MIT autovelox list
+
+# One-off test: can GitHub's servers reach velox.mit.gov.it, and what does the list contain?
+# Results go to the probe-mit branch, so the live site isn't affected. Safe to delete afterwards.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/probe/**"
+      - ".github/workflows/probe-mit.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Probe velox.mit.gov.it
+        run: |
+          curl -sS -m 30 -o /dev/null -w "curl: %{http_code} %{size_download}\n" https://velox.mit.gov.it/dispositivi || true
+          python3 .github/probe/probe_mit.py
+      - name: Save results to the probe-mit branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b probe-mit
+          git add -f probe
+          git commit -m "MIT probe results" || true
+          git push -f origin probe-mit
