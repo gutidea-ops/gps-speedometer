@@ -155,12 +155,13 @@ main{max-width:1100px;margin:0 auto;padding:10px max(4vw,16px) 28px;display:grid
       <button id="hud" aria-pressed="false" title="Mirror the display for a windscreen reflection">HUD</button>
     </section>
     <section class="cams" aria-label="Camera alerts">
-      <h2>Scottish speed camera alerts</h2>
+      <h2>Speed camera alerts</h2>
       <div class="chips">
         <button data-p="alerts" aria-pressed="true">Alerts</button>
         <button data-p="sound" aria-pressed="true">Beep</button>
         <button data-p="voice" aria-pressed="true">Voice</button>
         <button data-p="mobile" aria-pressed="true">Mobile van sites</button>
+        <button data-p="uk" aria-pressed="true">Rest of UK</button>
         <button data-p="dormant" aria-pressed="false">Dormant sites</button>
         <button class="demo" id="demo">Try a simulated drive</button>
       </div>
@@ -188,8 +189,10 @@ const ZONES=[
   {n:'Parkhouse Road, Glasgow',lim:null,buf:150,al:1,p:[[55.807081,-4.364612],[55.807810,-4.349543]]},
   {n:'Auchinairn Road, Bishopbriggs',lim:null,buf:150,al:1,p:[[55.896589,-4.227824],[55.897726,-4.212150]]}
 ];
-const TYPE={F:'Fixed speed camera',M:'Mobile camera site',R:'Red light camera',D:'Red light and speed camera'};
-const SAY={F:'Fixed speed camera ahead',M:'Mobile camera site ahead',R:'Red light camera ahead',D:'Red light and speed camera ahead'};
+const TYPE={F:'Fixed speed camera',M:'Mobile camera site',R:'Red light camera',D:'Red light and speed camera',A:'Average speed camera'};
+const SAY={F:'Fixed speed camera ahead',M:'Mobile camera site ahead',R:'Red light camera ahead',D:'Red light and speed camera ahead',A:'Average speed camera ahead'};
+// Rest of UK from OpenStreetMap, loaded from data/cameras-uk.json: same layout plus source 'O' at index 8.
+let EXTRA=[],ALL=CAMS,UK_DATE=null;
 const $=id=>document.getElementById(id);
 const UNITS={
   mph:{k:2.236936,max:160,step:20,minor:10,d:1609.344,dl:'mi',name:'mph'},
@@ -203,7 +206,7 @@ const bear=(a,b,c,d)=>{const y=Math.sin((d-b)*RAD)*Math.cos(c*RAD),x=Math.cos(a*
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 
 let unit=UNITS[store.get('spd-unit')]?store.get('spd-unit'):'mph';
-const prefs={alerts:true,sound:true,voice:true,mobile:true,dormant:false};
+const prefs={alerts:true,sound:true,voice:true,mobile:true,uk:true,dormant:false};
 try{Object.assign(prefs,JSON.parse(store.get('spd-prefs')||'{}'))}catch(e){}
 let mode=null,watchId=null,demoT=null,tick=null,wake=null,ac=null;
 let last=null,lastFix=0,disp=0,max=0,dist=0,moving=0,elapsed=0,runStart=0;
@@ -232,6 +235,7 @@ function fmtDist(m){
   return m<1000?`${Math.round(m/10)*10} m`:`${(m/1000).toFixed(1)} km`;
 }
 function fmtLim(l){
+  if(l==null)return 'Limit not listed';
   if(l==='NSL')return 'National limit';
   return unit==='mph'?`${l} mph limit`:`${l} mph · ${Math.round(l*1.609)} km/h`;
 }
@@ -273,13 +277,14 @@ function say(t){
   if(!prefs.voice||!('speechSynthesis' in window))return;
   try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-GB';u.rate=1.05;speechSynthesis.speak(u)}catch(e){}
 }
-const sayLim=l=>l==='NSL'?'national speed limit':`${l} limit`;
+const sayLim=l=>l==null?'':l==='NSL'?', national speed limit':`, ${l} limit`;
 
 // ---- camera alerts ----
 function findAhead(lat,lon,v){
   let best=null;
-  for(let i=0;i<CAMS.length;i++){
-    const c=CAMS[i];
+  for(let i=0;i<ALL.length;i++){
+    const c=ALL[i];
+    if(c[8]==='O'&&!prefs.uk)continue;
     if(c[7]&&!prefs.dormant)continue;
     if(c[5]==='M'&&!prefs.mobile)continue;
     if(Math.abs(c[3]-lat)>.05||Math.abs(c[4]-lon)>.09)continue;
@@ -317,14 +322,14 @@ function camCheck(lat,lon,v){
   if(b&&(b.d<=R||(active&&active.i===b.i&&b.d<=R+150))){
     const c=b.c,isNew=!active||active.i!==b.i;
     active={i:b.i,c};
-    if(isNew&&!recent.has(b.i)){recent.set(b.i,now);beep(2,880);say(`${SAY[c[5]]}, ${sayLim(c[6])}`)}
+    if(isNew&&!recent.has(b.i)){recent.set(b.i,now);beep(2,880);say(`${SAY[c[5]]}${sayLim(c[6])}`)}
     const over=overLimit(c[6]);
     $('alert').hidden=false;
     $('alert').classList.toggle('over',over);
     $('asign').className='sign'+(c[6]==='NSL'?' nsl':'');
-    $('asign').textContent=c[6]==='NSL'?'':c[6];
+    $('asign').textContent=typeof c[6]==='number'?c[6]:'';
     $('atype').textContent=over?'Over the limit, slow down':TYPE[c[5]]+(c[7]?' (dormant)':'');
-    $('aname').textContent=c[0];
+    $('aname').textContent=c[8]==='O'?`${c[0]} · OpenStreetMap`:c[0];
     $('adist').textContent=fmtDist(b.d);
     $('alim').textContent=fmtLim(c[6]);
     $('spd').classList.toggle('over',over);
@@ -364,6 +369,7 @@ function onPos(p){
   let v=c.speed,dt=0;
   if(last)dt=(t-last.t)/1000;
   if(v==null||v<0||Number.isNaN(v))v=(last&&dt>0)?hav(last.lat,last.lon,lat,lon)/dt:0;
+  if(v>85){v=disp;dt=0} // over ~190 mph is a GPS jump, not real speed: ignore it for speed and distance
   if(c.heading!=null&&!Number.isNaN(c.heading)&&v>1)heading=c.heading;
   else if(headFrom&&hav(headFrom[0],headFrom[1],lat,lon)>20)heading=bear(headFrom[0],headFrom[1],lat,lon);
   if(!headFrom||hav(headFrom[0],headFrom[1],lat,lon)>20)headFrom=[lat,lon];
@@ -461,14 +467,26 @@ document.querySelectorAll('.chips [data-p]').forEach(b=>b.addEventListener('clic
 }));
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&mode)keepAwake()});
 
-{
-  const fmtDay=d=>{try{return new Date(d+'T12:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})}catch(e){return d}};
+function updateNote(){
+  const fmtDay=d=>{const x=new Date(d+'T12:00:00');return isNaN(x)?d:x.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})};
   const n=t=>CAMS.filter(c=>c[5]===t&&!c[7]).length,dorm=CAMS.filter(c=>c[7]).length;
   const note=$('camnote');
   note.textContent=`${CAMS.length-dorm} active camera locations from Police Scotland Safety Cameras: ${n('F')} fixed, ${n('M')} mobile van sites, ${n('R')+n('D')} red light. Plus ${dorm} dormant sites, off unless you switch them on. Mobile sites are places vans use, not where a van is right now. Average speed zones use the official start and end points; on the A9, A77, A90 and A82/A85 the route between them is approximate. Temporary roadworks cameras aren't included, so always watch the signs. List updated ${fmtDay(DATA_DATE)}, checked weekly (last ${fmtDay(CHECKED)}). Source: `;
   const a=document.createElement('a');a.href='https://www.safetycameras.gov.scot/cameras/safety-camera-locations/';a.textContent='safetycameras.gov.scot';a.target='_blank';a.rel='noopener';
   note.append(a,'.');
+  if(EXTRA.length){
+    const ex=t=>EXTRA.filter(c=>c[5]===t).length;
+    const o=document.createElement('a');o.href='https://www.openstreetmap.org/copyright';o.textContent='© OpenStreetMap contributors';o.target='_blank';o.rel='noopener';
+    note.append(` Rest of UK: ${EXTRA.length} cameras in England, Wales and Northern Ireland (${ex('F')} speed, ${ex('A')} average speed, ${ex('R')} red light) from OpenStreetMap, updated ${fmtDay(UK_DATE)}. Volunteers map these, so fixed cameras are well covered but mobile van sites mostly aren't. Data `,o,'.');
+  }
 }
+updateNote();
+fetch('data/cameras-uk.json').then(r=>r.ok?r.json():null).then(j=>{
+  if(!j||!Array.isArray(j.cameras)||!j.cameras.length)return;
+  EXTRA=j.cameras.filter(c=>Array.isArray(c)&&typeof c[3]==='number'&&typeof c[4]==='number').map(c=>{const r=c.slice(0,9);r[0]=String(r[0]);r[8]='O';if(!TYPE[r[5]])r[5]='F';return r});
+  ALL=CAMS.concat(EXTRA);UK_DATE=String(j.updated||'');updateNote();
+  if(last)camCheck(last.lat,last.lon,disp);
+}).catch(()=>{});
 syncChips();
 setUnit(unit);
 setHud(store.get('spd-hud')==='1');

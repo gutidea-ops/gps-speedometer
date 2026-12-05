@@ -1,6 +1,6 @@
 # GPS Speedometer
 
-A single-page speedometer that reads your phone's GPS, with mph / km/h, trip stats, a HUD (mirror) mode and Scottish speed camera alerts.
+A single-page speedometer that reads your phone's GPS, with mph / km/h, trip stats, a HUD (mirror) mode and UK speed camera alerts.
 
 Open it from an https:// address in Safari or Chrome, allow location access, and press Start. Add it to your home screen to use it like an app.
 
@@ -12,10 +12,15 @@ Open it from an https:// address in Safari or Chrome, allow location access, and
 - Average speed zones use the official start and end points. On the A9, A77, A90 and A82/A85 the route between them is approximate; the short urban zones only trigger when you drive along them, not across them.
 - Mobile sites are places vans use, not live van positions. Temporary roadworks cameras aren't included. Always follow the road signs.
 
+## Rest of the UK
+
+England, Wales and Northern Ireland have no single official camera list, so those cameras come from OpenStreetMap (`data/cameras-uk.json`): fixed speed cameras, red light cameras and average speed camera start points, with the speed limit where mappers recorded it. Volunteers map these, so fixed cameras are well covered but mobile van sites mostly aren't. Turn them off with the "Rest of UK" switch. Data © OpenStreetMap contributors, available under the Open Database Licence: https://www.openstreetmap.org/copyright
+
 ## Data files
 
 - `data/police-scotland-sites.json` and `data/police-scotland-average.json`: the raw files from safetycameras.gov.scot.
-- `data/cameras.json`: the list the app uses, `[name, unit, local authority, lat, lon, type F/M/R/D, limit, dormant]`. The same data is embedded in `index.html`.
+- `data/cameras-uk.json`: rest-of-UK cameras from OpenStreetMap, built by `scripts/refresh_osm.py`, same layout plus a source flag.
+- `data/cameras.json`: the Scottish list the app uses, `[name, unit, local authority, lat, lon, type F/M/R/D, limit, dormant]`. The same data is embedded in `index.html`.
 
 ## Weekly refresh
 
@@ -25,5 +30,7 @@ A GitHub Action (`.github/workflows/refresh-cameras.yml`) runs every Monday at 0
 - If nothing changed, it still makes a small "checked" commit, which also stops GitHub pausing the schedule after 60 quiet days.
 - If the download fails or looks wrong (fewer than 200 cameras, unknown camera types, coordinates outside Scotland), the run fails, nothing is changed and GitHub emails you.
 - If the average speed routes change, it opens an issue, because those zones are drawn by hand in `index.html`.
+
+- It then runs `scripts/refresh_osm.py` for the rest of the UK. If the OpenStreetMap servers are busy, it keeps last week's list and carries on.
 
 To run it straight away: Actions tab → "Refresh camera data" → "Run workflow".
