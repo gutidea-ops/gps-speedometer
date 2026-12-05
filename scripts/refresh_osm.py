@@ -227,24 +227,42 @@ def build(elements, excluded, unit="mph"):
 
 # ---------- speed limits from the road ----------
 
-def fill_limits_from_roads(cams, unit, chunk=350, radius=25, fetch=None):
-    """For cameras with no limit, use the maxspeed of the road they sit on, if unambiguous."""
+def fill_limits_from_roads(cams, unit, area=None, chunk=200, radius=25, fetch=None):
+    """For cameras with no limit, use the maxspeed of the road they sit on, if unambiguous.
+
+    OpenStreetMap cameras are looked up in one set-based query for the whole region (fast);
+    cameras that only come from official lists are looked up by coordinates in small batches.
+    """
     todo = [c for c in cams if c["limit"] is None]
     if not todo:
         return 0
     fetch = fetch or overpass
+    roads = f'["highway"~"^({ROAD_CLASSES})(_link)?$"]["maxspeed"]'
     ways = {}
-    for i in range(0, len(todo), chunk):
-        part = todo[i:i + chunk]
-        clauses = "".join(
-            f'way(around:{radius},{c["lat"]},{c["lon"]})["highway"~"^({ROAD_CLASSES})(_link)?$"]["maxspeed"];'
-            for c in part)
+
+    def collect(query, what):
+        t0 = time.time()
         try:
-            for w in fetch(f"[out:json][timeout:300];({clauses});out tags geom;"):
+            for w in fetch(query):
                 if w.get("geometry"):
                     ways[w["id"]] = w
         except Exception as e:
-            warn(f"Road speed limit lookup failed for one batch: {e}")
+            warn(f"Road speed limit lookup failed ({what}): {e}")
+        print(f"road limits: {what} took {time.time() - t0:.0f}s, {len(ways)} roads so far")
+
+    if area and any(c["src"].startswith("O") for c in todo):
+        collect(f"""[out:json][timeout:600];
+area{area}->.a;
+(node["highway"="speed_camera"](area.a); rel["type"="enforcement"]["enforcement"~"^({ENFORCEMENT})$"](area.a);)->.base;
+node(r.base)->.m;
+(node.base; .m;)->.c;
+way(around.c:{radius}){roads};
+out tags geom;""", "cameras from OpenStreetMap")
+    others = [c for c in todo if not (area and c["src"].startswith("O"))]
+    for i in range(0, len(others), chunk):
+        part = others[i:i + chunk]
+        clauses = "".join(f'way(around:{radius},{c["lat"]},{c["lon"]}){roads};' for c in part)
+        collect(f"[out:json][timeout:300];({clauses});out tags geom;", f"batch of {len(part)} other cameras")
         if fetch is overpass:
             time.sleep(3)
     grid = Grid(0.005)
@@ -466,7 +484,7 @@ def refresh(region, stats):
                 warn(f"Official source {name} skipped: {e}")
                 s["sources"][name] = {"error": str(e)[:200]}
 
-    filled = fill_limits_from_roads(cams, region["unit"])
+    filled = fill_limits_from_roads(cams, region["unit"], region["area"])
     s.update(total=len(cams), limits_from_road=filled,
              with_limit=sum(1 for c in cams if c["limit"] is not None))
     stats[region["key"]] = s
