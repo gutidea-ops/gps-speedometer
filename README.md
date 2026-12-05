@@ -1,6 +1,6 @@
 # GPS Speedometer
 
-A single-page speedometer that reads your phone's GPS, with mph / km/h, trip stats, a HUD (mirror) mode and UK speed camera alerts.
+A single-page speedometer that reads your phone's GPS, with mph / km/h, trip stats, a HUD (mirror) mode and speed camera alerts for the UK and Italy.
 
 Open it from an https:// address in Safari or Chrome, allow location access, and press Start. Add it to your home screen to use it like an app.
 
@@ -16,10 +16,14 @@ Open it from an https:// address in Safari or Chrome, allow location access, and
 
 England, Wales and Northern Ireland have no single official camera list, so those cameras come from OpenStreetMap (`data/cameras-uk.json`): fixed speed cameras, red light cameras and average speed camera start points, with the speed limit where mappers recorded it. Volunteers map these, so fixed cameras are well covered but mobile van sites mostly aren't. Turn them off with the "Rest of UK" switch. Data © OpenStreetMap contributors, available under the Open Database Licence: https://www.openstreetmap.org/copyright
 
+## Italy
+
+Italian cameras come from OpenStreetMap too (`data/cameras-it.json`): autovelox, Tutor / average speed start points and red light cameras, with limits in km/h (OpenStreetMap's implicit limits such as `IT:urban` = 50 are converted). Turn them off with the "Italy" switch. The ministry's official list of authorised devices (velox.mit.gov.it) isn't included yet. Polizia Stradale's weekly mobile checks are published by road, not by location, so they can't be alerted on.
+
 ## Data files
 
 - `data/police-scotland-sites.json` and `data/police-scotland-average.json`: the raw files from safetycameras.gov.scot.
-- `data/cameras-uk.json`: rest-of-UK cameras from OpenStreetMap, built by `scripts/refresh_osm.py`, same layout plus a source flag.
+- `data/cameras-uk.json` and `data/cameras-it.json`: rest-of-UK (limits in mph) and Italian (limits in km/h) cameras from OpenStreetMap, built by `scripts/refresh_osm.py`, same layout plus a source flag.
 - `data/cameras.json`: the Scottish list the app uses, `[name, unit, local authority, lat, lon, type F/M/R/D, limit, dormant]`. The same data is embedded in `index.html`.
 
 ## Weekly refresh
@@ -31,6 +35,6 @@ A GitHub Action (`.github/workflows/refresh-cameras.yml`) runs every Monday at 0
 - If the download fails or looks wrong (fewer than 200 cameras, unknown camera types, coordinates outside Scotland), the run fails, nothing is changed and GitHub emails you.
 - If the average speed routes change, it opens an issue, because those zones are drawn by hand in `index.html`.
 
-- It then runs `scripts/refresh_osm.py` for the rest of the UK. If the OpenStreetMap servers are busy, it keeps last week's list and carries on.
+- It then runs `scripts/refresh_osm.py` for the rest of the UK and Italy. If the OpenStreetMap servers are busy, it keeps last week's list for that region and carries on.
 
 To run it straight away: Actions tab → "Refresh camera data" → "Run workflow".

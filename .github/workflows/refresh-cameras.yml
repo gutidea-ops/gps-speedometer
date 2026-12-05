@@ -1,7 +1,7 @@
 name: Refresh camera data
 
 # Every Monday, download the latest Scottish camera list from safetycameras.gov.scot
-# and rest-of-UK cameras from OpenStreetMap, rebuild the app's lists and commit them. Render redeploys on each commit.
+# and rest-of-UK and Italian cameras from OpenStreetMap, rebuild the app's lists and commit them. Render redeploys on each commit.
 # You can also run it by hand from the Actions tab ("Run workflow"); it also runs when the scripts change.
 on:
   schedule:
@@ -33,9 +33,9 @@ jobs:
         id: refresh
         run: python3 scripts/refresh.py
 
-      - name: Rest of UK - download cameras from OpenStreetMap
+      - name: Rest of UK and Italy - download cameras from OpenStreetMap
         id: osm
-        timeout-minutes: 20
+        timeout-minutes: 30
         run: python3 scripts/refresh_osm.py
 
       - name: Commit changes
@@ -46,15 +46,15 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/cameras-uk.json
+          git add data/cameras-uk.json data/cameras-it.json
           scot="${{ steps.refresh.outputs.cams_changed }}"
           uk="${{ steps.osm.outputs.osm_changed }}"
           if [ "$scot" = "true" ] && [ "$uk" = "true" ]; then
-            git commit -am "Update Scotland and rest-of-UK camera lists"
+            git commit -am "Update Scotland and OpenStreetMap camera lists"
           elif [ "$scot" = "true" ]; then
             git commit -am "Update camera list from Police Scotland Safety Cameras"
           elif [ "$uk" = "true" ]; then
-            git commit -am "Update rest-of-UK cameras from OpenStreetMap"
+            git commit -am "Update OpenStreetMap camera lists (rest of UK, Italy)"
           else
             # A small weekly commit also stops GitHub pausing this schedule after 60 quiet days.
             git commit -am "Weekly camera list check: no changes"

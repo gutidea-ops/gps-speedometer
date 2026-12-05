@@ -162,6 +162,7 @@ main{max-width:1100px;margin:0 auto;padding:10px max(4vw,16px) 28px;display:grid
         <button data-p="voice" aria-pressed="true">Voice</button>
         <button data-p="mobile" aria-pressed="true">Mobile van sites</button>
         <button data-p="uk" aria-pressed="true">Rest of UK</button>
+        <button data-p="it" aria-pressed="true">Italy</button>
         <button data-p="dormant" aria-pressed="false">Dormant sites</button>
         <button class="demo" id="demo">Try a simulated drive</button>
       </div>
@@ -191,8 +192,9 @@ const ZONES=[
 ];
 const TYPE={F:'Fixed speed camera',M:'Mobile camera site',R:'Red light camera',D:'Red light and speed camera',A:'Average speed camera'};
 const SAY={F:'Fixed speed camera ahead',M:'Mobile camera site ahead',R:'Red light camera ahead',D:'Red light and speed camera ahead',A:'Average speed camera ahead'};
-// Rest of UK from OpenStreetMap, loaded from data/cameras-uk.json: same layout plus source 'O' at index 8.
-let EXTRA=[],ALL=CAMS,UK_DATE=null;
+// Rest of UK and Italy from OpenStreetMap, loaded from data/cameras-uk.json and data/cameras-it.json:
+// same layout with region 'UK' or 'IT' at index 1 and source 'O' at index 8. UK limits are mph, Italian limits km/h.
+let EXTRA=[],ALL=CAMS;const SETS={};
 const $=id=>document.getElementById(id);
 const UNITS={
   mph:{k:2.236936,max:160,step:20,minor:10,d:1609.344,dl:'mi',name:'mph'},
@@ -206,7 +208,7 @@ const bear=(a,b,c,d)=>{const y=Math.sin((d-b)*RAD)*Math.cos(c*RAD),x=Math.cos(a*
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 
 let unit=UNITS[store.get('spd-unit')]?store.get('spd-unit'):'mph';
-const prefs={alerts:true,sound:true,voice:true,mobile:true,uk:true,dormant:false};
+const prefs={alerts:true,sound:true,voice:true,mobile:true,uk:true,it:true,dormant:false};
 try{Object.assign(prefs,JSON.parse(store.get('spd-prefs')||'{}'))}catch(e){}
 let mode=null,watchId=null,demoT=null,tick=null,wake=null,ac=null;
 let last=null,lastFix=0,disp=0,max=0,dist=0,moving=0,elapsed=0,runStart=0;
@@ -234,12 +236,14 @@ function fmtDist(m){
   if(unit==='mph'){const yd=m*1.09361;return yd<1000?`${Math.round(yd/10)*10} yd`:`${(m/1609.344).toFixed(1)} mi`}
   return m<1000?`${Math.round(m/10)*10} m`:`${(m/1000).toFixed(1)} km`;
 }
-function fmtLim(l){
+function fmtLim(c){
+  const l=c[6];
   if(l==null)return 'Limit not listed';
   if(l==='NSL')return 'National limit';
+  if(c[1]==='IT')return unit==='kmh'?`${l} km/h limit`:`${l} km/h · ${Math.round(l/1.609)} mph`;
   return unit==='mph'?`${l} mph limit`:`${l} mph · ${Math.round(l*1.609)} km/h`;
 }
-const overLimit=l=>typeof l==='number'&&disp*2.236936>l+0.5;
+const overLimit=c=>typeof c[6]==='number'&&(c[1]==='IT'?disp*3.6>c[6]+1:disp*2.236936>c[6]+0.5);
 
 function render(){
   const u=UNITS[unit],v=disp*u.k,t=v/u.max,su=`<small>${u.name}</small>`;
@@ -277,14 +281,14 @@ function say(t){
   if(!prefs.voice||!('speechSynthesis' in window))return;
   try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-GB';u.rate=1.05;speechSynthesis.speak(u)}catch(e){}
 }
-const sayLim=l=>l==null?'':l==='NSL'?', national speed limit':`, ${l} limit`;
+const sayLim=c=>{const l=c[6];return l==null?'':l==='NSL'?', national speed limit':c[1]==='IT'?`, ${l} kilometre an hour limit`:`, ${l} limit`};
 
 // ---- camera alerts ----
 function findAhead(lat,lon,v){
   let best=null;
   for(let i=0;i<ALL.length;i++){
     const c=ALL[i];
-    if(c[8]==='O'&&!prefs.uk)continue;
+    if(c[8]==='O'&&!prefs[c[1]==='IT'?'it':'uk'])continue;
     if(c[7]&&!prefs.dormant)continue;
     if(c[5]==='M'&&!prefs.mobile)continue;
     if(Math.abs(c[3]-lat)>.05||Math.abs(c[4]-lon)>.09)continue;
@@ -322,8 +326,8 @@ function camCheck(lat,lon,v){
   if(b&&(b.d<=R||(active&&active.i===b.i&&b.d<=R+150))){
     const c=b.c,isNew=!active||active.i!==b.i;
     active={i:b.i,c};
-    if(isNew&&!recent.has(b.i)){recent.set(b.i,now);beep(2,880);say(`${SAY[c[5]]}${sayLim(c[6])}`)}
-    const over=overLimit(c[6]);
+    if(isNew&&!recent.has(b.i)){recent.set(b.i,now);beep(2,880);say(`${SAY[c[5]]}${sayLim(c)}`)}
+    const over=overLimit(c);
     $('alert').hidden=false;
     $('alert').classList.toggle('over',over);
     $('asign').className='sign'+(c[6]==='NSL'?' nsl':'');
@@ -331,7 +335,7 @@ function camCheck(lat,lon,v){
     $('atype').textContent=over?'Over the limit, slow down':TYPE[c[5]]+(c[7]?' (dormant)':'');
     $('aname').textContent=c[8]==='O'?`${c[0]} · OpenStreetMap`:c[0];
     $('adist').textContent=fmtDist(b.d);
-    $('alim').textContent=fmtLim(c[6]);
+    $('alim').textContent=fmtLim(c);
     $('spd').classList.toggle('over',over);
     if(over&&now-lastWarn>4000){lastWarn=now;beep(3,1320)}
     if(mode==='gps')setStatus(lastAcc,'Camera ahead');
@@ -474,19 +478,24 @@ function updateNote(){
   note.textContent=`${CAMS.length-dorm} active camera locations from Police Scotland Safety Cameras: ${n('F')} fixed, ${n('M')} mobile van sites, ${n('R')+n('D')} red light. Plus ${dorm} dormant sites, off unless you switch them on. Mobile sites are places vans use, not where a van is right now. Average speed zones use the official start and end points; on the A9, A77, A90 and A82/A85 the route between them is approximate. Temporary roadworks cameras aren't included, so always watch the signs. List updated ${fmtDay(DATA_DATE)}, checked weekly (last ${fmtDay(CHECKED)}). Source: `;
   const a=document.createElement('a');a.href='https://www.safetycameras.gov.scot/cameras/safety-camera-locations/';a.textContent='safetycameras.gov.scot';a.target='_blank';a.rel='noopener';
   note.append(a,'.');
-  if(EXTRA.length){
-    const ex=t=>EXTRA.filter(c=>c[5]===t).length;
-    const o=document.createElement('a');o.href='https://www.openstreetmap.org/copyright';o.textContent='© OpenStreetMap contributors';o.target='_blank';o.rel='noopener';
-    note.append(` Rest of UK: ${EXTRA.length} cameras in England, Wales and Northern Ireland (${ex('F')} speed, ${ex('A')} average speed, ${ex('R')} red light) from OpenStreetMap, updated ${fmtDay(UK_DATE)}. Volunteers map these, so fixed cameras are well covered but mobile van sites mostly aren't. Data `,o,'.');
-  }
+  const o=document.createElement('a');o.href='https://www.openstreetmap.org/copyright';o.textContent='© OpenStreetMap contributors';o.target='_blank';o.rel='noopener';
+  const ex=(k,t)=>SETS[k].cams.filter(c=>c[5]===t).length;
+  if(SETS.uk)note.append(` Rest of UK: ${SETS.uk.cams.length} cameras in England, Wales and Northern Ireland (${ex('uk','F')} speed, ${ex('uk','A')} average speed, ${ex('uk','R')} red light) from OpenStreetMap, updated ${fmtDay(SETS.uk.date)}.`);
+  if(SETS.it)note.append(` Italy: ${SETS.it.cams.length} cameras (${ex('it','F')} autovelox, ${ex('it','A')} Tutor or average speed, ${ex('it','R')} red light) from OpenStreetMap, updated ${fmtDay(SETS.it.date)}, with limits in km/h. The ministry's official autovelox list isn't included yet.`);
+  if(SETS.uk||SETS.it)note.append(' Volunteers map these, so fixed cameras are well covered but mobile checks mostly aren\'t. Data ',o,'.');
 }
 updateNote();
-fetch('data/cameras-uk.json').then(r=>r.ok?r.json():null).then(j=>{
-  if(!j||!Array.isArray(j.cameras)||!j.cameras.length)return;
-  EXTRA=j.cameras.filter(c=>Array.isArray(c)&&typeof c[3]==='number'&&typeof c[4]==='number').map(c=>{const r=c.slice(0,9);r[0]=String(r[0]);r[8]='O';if(!TYPE[r[5]])r[5]='F';return r});
-  ALL=CAMS.concat(EXTRA);UK_DATE=String(j.updated||'');updateNote();
-  if(last)camCheck(last.lat,last.lon,disp);
-}).catch(()=>{});
+// Load each region, then rebuild the list in a fixed order (Scotland, rest of UK, Italy) so positions stay stable.
+[['uk','UK','data/cameras-uk.json'],['it','IT','data/cameras-it.json']].forEach(([k,code,url])=>{
+  fetch(url).then(r=>r.ok?r.json():null).then(j=>{
+    if(!j||!Array.isArray(j.cameras)||!j.cameras.length)return;
+    const cams=j.cameras.filter(c=>Array.isArray(c)&&typeof c[3]==='number'&&typeof c[4]==='number').map(c=>{const r=c.slice(0,9);r[0]=String(r[0]);r[1]=code;r[8]='O';if(!TYPE[r[5]])r[5]='F';if(typeof r[6]!=='number'&&r[6]!=='NSL')r[6]=null;return r});
+    SETS[k]={cams,date:String(j.updated||'')};
+    EXTRA=[].concat(SETS.uk?SETS.uk.cams:[],SETS.it?SETS.it.cams:[]);
+    ALL=CAMS.concat(EXTRA);recent.clear();active=null;updateNote();
+    if(last)camCheck(last.lat,last.lon,disp);
+  }).catch(()=>{});
+});
 syncChips();
 setUnit(unit);
 setHud(store.get('spd-hud')==='1');
