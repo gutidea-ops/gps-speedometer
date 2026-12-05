@@ -39,7 +39,8 @@ jobs:
       - name: Rest of UK and Italy - combine OpenStreetMap, council and TfL lists, fill speed limits from roads
         id: osm
         timeout-minutes: 45
-        run: python3 scripts/refresh_osm.py
+        # A commit message containing [uk-only] or [it-only] refreshes just that region.
+        run: python3 scripts/refresh_osm.py ${{ contains(github.event.head_commit.message, '[uk-only]') && 'uk' || '' }} ${{ contains(github.event.head_commit.message, '[it-only]') && 'it' || '' }}
 
       - name: Commit changes
         run: |

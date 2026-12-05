@@ -302,8 +302,12 @@ def arcgis_points(url):
         raise RuntimeError(data["error"])
     for f in data.get("features", []):
         g = f.get("geometry") or {}
-        if "x" in g and "y" in g:
-            yield f.get("attributes", {}), g["y"], g["x"]
+        try:
+            lat, lon = float(g["y"]), float(g["x"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if 49 < lat < 61 and -9 < lon < 2:
+            yield f.get("attributes", {}), lat, lon
 
 
 def kind_from_text(text, default="F"):
