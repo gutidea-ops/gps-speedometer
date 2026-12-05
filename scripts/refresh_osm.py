@@ -53,6 +53,7 @@ node(r);
 out ids;"""
 
 TYPE_BY_ENFORCEMENT = {"average_speed": "A", "traffic_signals": "R", "maxspeed": "F"}
+UK_LIMITS = {10, 15, 20, 30, 40, 50, 60, 70}
 DEFAULT_NAME = {"F": "Speed camera", "A": "Average speed camera", "R": "Red light camera"}
 
 
@@ -92,9 +93,12 @@ def parse_limit(value):
         return None
     n = float(m.group(1))
     if m.group(2) == "mph":
-        return int(round(n))
-    # A bare number means km/h in OpenStreetMap; UK limits are mph, so round to the nearest 10 mph.
-    return int(round(n / 1.609344 / 10) * 10) or None
+        mph = int(round(n))
+    else:
+        # A bare number means km/h in OpenStreetMap; UK limits are mph, so round to the nearest 10 mph.
+        mph = int(round(n / 1.609344 / 10) * 10)
+    # Anything that isn't a real UK limit (e.g. "4 mph", "96 mph") is a mapping mistake.
+    return mph if mph in UK_LIMITS else None
 
 
 def distance_m(lat1, lon1, lat2, lon2):
