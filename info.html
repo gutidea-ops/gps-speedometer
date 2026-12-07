@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0d10">
+<script>
+// Follow the app's night mode (the app records whether it's night for this tab)
+try{var m=localStorage.getItem('spd-night'),s=sessionStorage.getItem('spd-night-now');
+if(m==='on'||(m!=='off'&&s==='1')){document.documentElement.classList.add('night');document.querySelector('meta[name=theme-color]').content='#000000'}}catch(e){}
+</script>
 <title>Information and terms · GPS Speedometer</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -59,6 +64,11 @@ dd{margin:0;font-family:"Barlow Semi Condensed",Barlow,sans-serif;font-weight:60
 footer{margin-top:48px;padding-top:18px;border-top:1px solid var(--line)}
 .home{display:flex;justify-content:center;align-items:center;min-height:54px;border-radius:14px;background:var(--ink);color:var(--bg);font-weight:600;font-size:18px;text-decoration:none}
 .fine{margin-top:14px;font-size:14px;color:var(--dim);text-align:center}
+html.night{--bg:#000;--panel:#08090b;--line:#1b1d21;--ink:#c9b89a;--dim:#857c6c;--red:#e0392b;--body:#ab9f88}
+html.night header{background:rgba(0,0,0,.94)}
+html.night .seg button[aria-pressed=true]{background:#2b261d;color:var(--ink)}
+html.night .warn{background:#120a08;border-color:#33201b;border-left-color:#c7362a}
+html.night .home{background:#1c1913;color:var(--ink);border:1px solid #5d5546}
 @media (min-width:640px){.cards{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}}
 @media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
 </style>
@@ -108,6 +118,7 @@ footer{margin-top:48px;padding-top:18px;border-top:1px solid var(--line)}
       <li>Limits are shown in the road's own units, mph in the UK and km/h in Italy, with a conversion if your speedometer is set to the other unit.</li>
       <li>On Scotland's average speed routes, such as the A9, a banner shows the route and your average speed since you joined it.</li>
       <li>Mobile camera sites can be switched off, because a van or officer is only there some of the time. Dormant sites in Scotland, which are in place but not currently used, are off unless you turn them on.</li>
+      <li>Night mode turns the background black and dims the text to a warm tone, so the screen doesn't dazzle you. On Auto it comes on at sunset and goes off at sunrise, worked out on your phone from your position and the time. Your phone's own brightness setting still applies.</li>
     </ul>
   </section>
 
@@ -190,8 +201,8 @@ footer{margin-top:48px;padding-top:18px;border-top:1px solid var(--line)}
   <section aria-labelledby="en-privacy">
     <h2 id="en-privacy">Privacy</h2>
     <ul>
-      <li>Your location is used only on your phone, to work out your speed and the cameras ahead. It's never sent to us or stored.</li>
-      <li>Your choices (units, language and alert settings) are saved in your browser on this device. Clearing the site's data removes them.</li>
+      <li>Your location is used only on your phone, to work out your speed, the cameras ahead and, for night mode, when the sun sets. It's never sent to us or stored.</li>
+      <li>Your choices (units, language, night mode and alert settings) are saved in your browser on this device. Clearing the site's data removes them.</li>
       <li>Trip figures such as distance, time and average speed aren't saved. They reset when you close the page.</li>
       <li>The app is hosted by Render and loads its fonts from Google Fonts. Like any website, they receive your IP address and basic browser details when the page loads.</li>
       <li>There are no accounts, no tracking or advertising cookies, no analytics and no ads.</li>
@@ -244,6 +255,7 @@ footer{margin-top:48px;padding-top:18px;border-top:1px solid var(--line)}
       <li>I limiti sono mostrati nell'unità della strada, km/h in Italia e mph nel Regno Unito, con la conversione se il tachimetro usa l'altra unità.</li>
       <li>Sulle tratte a velocità media della Scozia, come la A9, un banner mostra la tratta e la tua velocità media da quando l'hai imboccata.</li>
       <li>Le postazioni mobili si possono disattivare, perché la pattuglia o il furgone c'è solo a volte. Le postazioni dormienti in Scozia, installate ma al momento non in uso, restano disattivate se non le attivi tu.</li>
+      <li>La modalità notte rende lo sfondo nero e attenua il testo con una tonalità calda, così lo schermo non abbaglia. In Auto si attiva al tramonto e si spegne all'alba, calcolati sul telefono in base alla tua posizione e all'ora. La luminosità impostata sul telefono resta valida.</li>
     </ul>
   </section>
 
@@ -326,8 +338,8 @@ footer{margin-top:48px;padding-top:18px;border-top:1px solid var(--line)}
   <section aria-labelledby="it-privacy">
     <h2 id="it-privacy">Privacy</h2>
     <ul>
-      <li>La tua posizione viene usata solo sul telefono, per calcolare la velocità e gli autovelox davanti a te. Non viene mai inviata a noi né salvata.</li>
-      <li>Le tue scelte (unità, lingua e impostazioni degli avvisi) sono salvate nel browser su questo dispositivo. Cancellando i dati del sito vengono rimosse.</li>
+      <li>La tua posizione viene usata solo sul telefono, per calcolare la velocità, gli autovelox davanti a te e, per la modalità notte, l'ora del tramonto. Non viene mai inviata a noi né salvata.</li>
+      <li>Le tue scelte (unità, lingua, modalità notte e impostazioni degli avvisi) sono salvate nel browser su questo dispositivo. Cancellando i dati del sito vengono rimosse.</li>
       <li>I dati del viaggio, come distanza, tempo e velocità media, non vengono salvati: si azzerano quando chiudi la pagina.</li>
       <li>L'app è ospitata da Render e carica i caratteri da Google Fonts. Come per qualsiasi sito, ricevono il tuo indirizzo IP e informazioni di base sul browser quando la pagina si carica.</li>
       <li>Niente account, cookie di tracciamento o pubblicitari, statistiche né pubblicità.</li>

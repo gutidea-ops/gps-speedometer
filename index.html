@@ -4,6 +4,36 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0d10">
+<script>
+// Night mode is decided before the page draws, so it never flashes bright.
+// Auto: night from sunset to sunrise, from the sun's height at the last GPS position
+// (or a rough position from the phone's time zone until there is a fix). Nothing is stored.
+var SUN=(function(){
+  var R=Math.PI/180;
+  function alt(lat,lon,t){
+    var d=t/864e5-10957.5,g=(357.529+.98560028*d)*R,q=280.459+.98564736*d;
+    var l=(q+1.915*Math.sin(g)+.02*Math.sin(2*g))*R,e=(23.439-3.6e-7*d)*R;
+    var dec=Math.asin(Math.sin(e)*Math.sin(l)),ra=Math.atan2(Math.cos(e)*Math.sin(l),Math.cos(l));
+    var h=((18.697374558+24.06570982441908*d)%24)*15*R+lon*R-ra;
+    return Math.asin(Math.sin(lat*R)*Math.sin(dec)+Math.cos(lat*R)*Math.cos(dec)*Math.cos(h))/R;
+  }
+  function guess(){
+    var tz='';try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(e){}
+    if(/^Europe\/(London|Belfast)$/.test(tz))return [54,-2.5];
+    if(/^Europe\/(Rome|Vatican|San_Marino)$/.test(tz))return [42.5,12.5];
+    var y=new Date().getFullYear(),o=Math.max(new Date(y,0,1).getTimezoneOffset(),new Date(y,6,1).getTimezoneOffset());
+    return [48,-o/4];
+  }
+  function mode(){try{var m=localStorage.getItem('spd-night');return m==='on'||m==='off'?m:'auto'}catch(e){return 'auto'}}
+  function night(m,pos){if(m!=='auto')return m==='on';var p=pos||guess();return alt(p[0],p[1],Date.now())<-.833}
+  return {alt:alt,guess:guess,mode:mode,night:night};
+})();
+(function(){
+  var n=SUN.night(SUN.mode());
+  if(n){document.documentElement.classList.add('night');document.querySelector('meta[name=theme-color]').content='#000000'}
+  try{sessionStorage.setItem('spd-night-now',n?'1':'0')}catch(e){}
+})();
+</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>GPS Speedometer</title>
@@ -102,7 +132,7 @@ main{max-width:1100px;margin:0 auto;padding:10px max(4vw,16px) 28px;display:grid
           <stop offset="0" stop-color="#1c2027"/><stop offset="1" stop-color="#0d0f13"/>
         </radialGradient>
       </defs>
-      <circle cx="150" cy="150" r="147" fill="url(#face)" stroke="#262b33" stroke-width="2"/>
+      <circle class="rim" cx="150" cy="150" r="147" fill="url(#face)" stroke="#262b33" stroke-width="2"/>
       <path id="track" fill="none" stroke="#1f242b" stroke-width="8"/>
       <path id="arc" fill="none" stroke="#ff3d2e" stroke-width="8"/>
       <g id="ticks"></g>
@@ -129,8 +159,11 @@ main{max-width:1100px;margin:0 auto;padding:10px max(4vw,16px) 28px;display:grid
   .msg{margin:0;padding:12px 14px;border-radius:12px;background:#2a1513;border:1px solid #5a2620;color:#ffd9d4;font-size:15px}
   .cams{border-top:1px solid var(--line);padding-top:14px}
   .cams h2{font-size:17px;font-weight:600;margin:0 0 10px}
-  .lang{width:fit-content;max-width:100%;margin:0 0 14px}
-  .lang button{min-width:0;padding:0 16px;font-size:15px}
+  .opts{display:flex;flex-wrap:wrap;gap:12px 22px}
+  .opt{display:grid;gap:6px;justify-items:start}
+  .olbl{font-size:14px;color:var(--dim)}
+  .opts .seg button{min-width:0;padding:0 15px;font-size:15px}
+  .note.otip{margin:8px 0 20px}
   .info{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:14px;min-height:52px;padding:0 18px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);text-decoration:none;font-weight:600}
   .info span:last-child{font-size:24px;color:var(--dim)}
   .info:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
@@ -160,10 +193,24 @@ main{max-width:1100px;margin:0 auto;padding:10px max(4vw,16px) 28px;display:grid
       <button id="hud" aria-pressed="false" title="Mirror the display for a windscreen reflection" data-tt="hudtip">HUD</button>
     </section>
     <section class="cams" aria-label="Camera alerts">
-      <div class="lang seg" role="group" aria-label="Language" data-ta="langaria">
-        <button id="l-en" aria-pressed="true" lang="en">English</button>
-        <button id="l-it" aria-pressed="false" lang="it">Italiano</button>
+      <div class="opts">
+        <div class="opt">
+          <span class="olbl" id="night-l" data-t="night_h">Night mode</span>
+          <div class="seg" role="group" aria-labelledby="night-l">
+            <button id="n-auto" aria-pressed="true" data-t="n_auto">Auto</button>
+            <button id="n-on" aria-pressed="false" data-t="n_on">On</button>
+            <button id="n-off" aria-pressed="false" data-t="n_off">Off</button>
+          </div>
+        </div>
+        <div class="opt">
+          <span class="olbl" id="lang-l" data-t="lang_h">Language</span>
+          <div class="lang seg" role="group" aria-labelledby="lang-l">
+            <button id="l-en" aria-pressed="true" lang="en">English</button>
+            <button id="l-it" aria-pressed="false" lang="it">Italiano</button>
+          </div>
+        </div>
       </div>
+      <p class="note otip" data-t="night_tip">Auto switches to night mode at sunset and back at sunrise where you are.</p>
       <h2 data-t="alerts_h">Speed camera alerts</h2>
       <div class="chips">
         <button data-p="alerts" aria-pressed="true" data-t="c_alerts">Alerts</button>
@@ -193,6 +240,39 @@ main{max-width:1100px;margin:0 auto;padding:10px max(4vw,16px) 28px;display:grid
 .mlang button{min-height:44px;padding:0 12px;border:0;border-radius:10px;background:none;color:var(--dim);font-size:15px}
 .mlang button[aria-pressed=true]{color:var(--ink);background:#262b33}
 body.locked{overflow:hidden}
+</style>
+<style>
+/* Night mode: black background, warm dimmed text like a dashboard at night, no large bright fills.
+   The speeding alert stays unmistakable (deep red pulse, bright red border) without flooding the car with light. */
+html.night{--bg:#000;--panel:#08090b;--line:#1b1d21;--ink:#c9b89a;--dim:#857c6c;--red:#e0392b;--ok:#3d9a4e;--warn:#c9a21a}
+html.night .seg button[aria-pressed=true]{background:#2b261d;color:var(--ink)}
+html.night #face stop:first-child{stop-color:#0b0b0c}
+html.night #face stop:last-child{stop-color:#000}
+html.night .rim{stroke:#16181b}
+html.night #track{stroke:#111215}
+html.night #arc{stroke:#c7362a}
+html.night #needle path{fill:#e0392b}
+html.night .tick{stroke:#2c2e32}
+html.night .lbl{fill:#8c8476}
+html.night #go{background:#1c1913;color:var(--ink);border-color:#5d5546}
+html.night #go.on{background:#3d110d;border-color:#8f2b21;color:#ffc2b8}
+html.night .alert{background:#0c0d0f;border-color:#26292e}
+html.night .sign{background:#bdb6a8;border-color:#b3261e}
+html.night .sign.nsl{background:linear-gradient(135deg,#bdb6a8 41%,#111 41%,#111 59%,#bdb6a8 59%)}
+html.night .alert.over{background:#3a0d09;border-color:#e0392b;color:#ffd0c8;animation-name:pulse-n}
+@keyframes pulse-n{to{background:#5c140e}}
+html.night .alert.over .atext span,html.night .alert.over .aright span{color:#f0b5ac}
+html.night .zone{border-color:#4a463e}
+html.night .chips button[aria-pressed=true]{background:#17150f;border-color:#4d473c}
+html.night #hud[aria-pressed=true]{background:#17150f;border-color:#5d5546}
+html.night .msg{background:#170b09;border-color:#3d1a15;color:#e8b8b0}
+html.night .modal{background:rgba(0,0,0,.9)}
+html.night .mcard{background:#0a0b0c;border-color:#1f2125}
+html.night .mcard p{color:#b3a68e}
+html.night .mok{background:#1c1913;color:var(--ink);border:1px solid #5d5546}
+html.night .mlang button[aria-pressed=true]{background:#2b261d}
+html.night .mhead svg path{fill:#bdb6a8;stroke:#b3261e}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.8s}
 </style>
 <div class="modal" id="disc" role="dialog" aria-modal="true" aria-labelledby="d-title" aria-describedby="d-body">
   <div class="mcard">
@@ -234,7 +314,8 @@ const L10N={
   en:{title:'Speedometer',doc:'GPS Speedometer',units:'Speed units',langaria:'Language',zone:'Average speed zone',youravg:'Your average',
     press:'Press Start to begin',top:'Top speed',avg:'Average',dist:'Distance',time:'Trip time',start:'Start',stop:'Stop',reset:'Reset',
     hudtip:'Mirror the display for a windscreen reflection',alerts_h:'Speed camera alerts',c_alerts:'Alerts',c_beep:'Beep',c_voice:'Voice',
-    c_mobile:'Mobile van sites',infolink:'Information, camera data and terms',d_title:'Before you drive',
+    c_mobile:'Mobile van sites',infolink:'Information, camera data and terms',night_h:'Night mode',n_auto:'Auto',n_on:'On',n_off:'Off',lang_h:'Language',
+    night_tip:'Auto switches to night mode at sunset and back at sunrise where you are.',d_title:'Before you drive',
     d_body:"GPS Speedometer is a free app. Camera locations and speed limits come from public and volunteer sources and may be incomplete, out of date or wrong. Your speed is an estimate from your phone's GPS.",
     d_body2:"We accept no liability for the accuracy of this information, or for any fine, penalty, accident or loss. Always follow the road signs and the law, and don't use your phone while driving.",
     d_ok:'I understand',d_terms:'Terms and full information',c_dormant:'Dormant sites',demo:'Try a simulated drive',demostop:'Stop simulated drive',
@@ -251,7 +332,8 @@ const L10N={
   it:{title:'Tachimetro',doc:'Tachimetro GPS',units:'Unità di velocità',langaria:'Lingua',zone:'Zona a velocità media',youravg:'La tua media',
     press:'Premi Avvia per iniziare',top:'Velocità max',avg:'Media',dist:'Distanza',time:'Tempo di viaggio',start:'Avvia',stop:'Ferma',reset:'Azzera',
     hudtip:'Specchia lo schermo per il riflesso sul parabrezza',alerts_h:'Avvisi autovelox',c_alerts:'Avvisi',c_beep:'Bip',c_voice:'Voce',
-    c_mobile:'Postazioni mobili',infolink:'Informazioni, dati autovelox e termini',d_title:'Prima di partire',
+    c_mobile:'Postazioni mobili',infolink:'Informazioni, dati autovelox e termini',night_h:'Modalità notte',n_auto:'Auto',n_on:'Attiva',n_off:'Disattiva',lang_h:'Lingua',
+    night_tip:"In Auto la modalità notte si attiva al tramonto e si spegne all'alba, in base a dove ti trovi.",d_title:'Prima di partire',
     d_body:"Tachimetro GPS è un'app gratuita. Le posizioni degli autovelox e i limiti di velocità provengono da fonti pubbliche e da volontari e possono essere incompleti, non aggiornati o errati. La velocità è una stima del GPS del telefono.",
     d_body2:"Non ci assumiamo alcuna responsabilità per l'accuratezza di queste informazioni né per multe, sanzioni, incidenti o danni. Rispetta sempre la segnaletica e il Codice della Strada e non usare il telefono mentre guidi.",
     d_ok:'Ho capito',d_terms:'Termini e informazioni complete',c_dormant:'Siti non attivi',demo:'Prova una guida simulata',demostop:'Ferma la guida simulata',
@@ -291,6 +373,7 @@ let mode=null,watchId=null,demoT=null,tick=null,wake=null,ac=null;
 let last=null,lastFix=0,disp=0,max=0,dist=0,moving=0,elapsed=0,runStart=0;
 let heading=null,headFrom=null,active=null,lastWarn=0,zoneOn=null,zoneT0=0,zoneD0=0,lastAcc=null;
 const recent=new Map();
+let nightMode=SUN.mode(),isNight=document.documentElement.classList.contains('night'),sunPos=null;
 
 function arcPath(r){const [x1,y1]=pt(135,r),[x2,y2]=pt(45,r);return `M${x1.toFixed(2)} ${y1.toFixed(2)} A${r} ${r} 0 1 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`}
 ['track','arc'].forEach(id=>$(id).setAttribute('d',arcPath(ARC_R)));
@@ -455,6 +538,7 @@ function onPos(p){
   else if(headFrom&&hav(headFrom[0],headFrom[1],lat,lon)>20)heading=bear(headFrom[0],headFrom[1],lat,lon);
   if(!headFrom||hav(headFrom[0],headFrom[1],lat,lon)>20)headFrom=[lat,lon];
   last={lat,lon,t};
+  {const first=!sunPos;sunPos=[lat,lon];if(first)updateNight()}
   lastFix=performance.now();
   hideMsg();
   lastAcc=c.accuracy;
@@ -531,6 +615,21 @@ function setHud(on){
   $('hud').setAttribute('aria-pressed',String(on));
   store.set('spd-hud',on?'1':'0');
 }
+function updateNight(){
+  ['auto','on','off'].forEach(k=>$('n-'+k).setAttribute('aria-pressed',String(nightMode===k)));
+  const n=SUN.night(nightMode,sunPos);
+  if(n===isNight)return;
+  isNight=n;
+  const apply=()=>{
+    document.documentElement.classList.toggle('night',n);
+    const m=document.querySelector('meta[name=theme-color]');if(m)m.content=n?'#000000':'#0b0d10';
+    try{sessionStorage.setItem('spd-night-now',n?'1':'0')}catch(e){}
+  };
+  // Fade gently rather than flick, where the browser can
+  if(document.startViewTransition&&!matchMedia('(prefers-reduced-motion: reduce)').matches){try{document.startViewTransition(apply)}catch(e){apply()}}
+  else apply();
+}
+function setNight(m){nightMode=m;store.set('spd-night',m);updateNight()}
 function syncChips(){
   document.querySelectorAll('.chips [data-p]').forEach(b=>b.setAttribute('aria-pressed',String(!!prefs[b.dataset.p])));
 }
@@ -540,6 +639,8 @@ $('u-kmh').addEventListener('click',()=>setUnit('kmh'));
 $('go').addEventListener('click',()=>{tick!==null?stop():start()});
 $('reset').addEventListener('click',()=>{max=0;dist=0;moving=0;elapsed=0;zoneD0=0;if(tick!==null)runStart=performance.now();render()});
 $('hud').addEventListener('click',()=>setHud(!document.body.classList.contains('hud')));
+['auto','on','off'].forEach(k=>$('n-'+k).addEventListener('click',()=>setNight(k)));
+setInterval(updateNight,60000);
 $('demo').addEventListener('click',()=>{mode==='demo'?stop():startDemo()});
 document.querySelectorAll('.chips [data-p]').forEach(b=>b.addEventListener('click',()=>{
   const k=b.dataset.p;prefs[k]=!prefs[k];store.set('spd-prefs',JSON.stringify(prefs));syncChips();
@@ -577,7 +678,7 @@ $('disc').addEventListener('keydown',e=>{
 });
 document.body.classList.add('locked');
 // Coming back from the info page via the back button: pick up a language change made there
-addEventListener('pageshow',e=>{if(!e.persisted)return;let sv=null;try{sv=localStorage.getItem('spd-lang')}catch(_){}if(L10N[sv]&&sv!==lang)setLang(sv)});
+addEventListener('pageshow',e=>{if(!e.persisted)return;updateNight();let sv=null;try{sv=localStorage.getItem('spd-lang')}catch(_){}if(L10N[sv]&&sv!==lang)setLang(sv)});
 requestAnimationFrame(()=>{try{$('d-ok').focus({preventScroll:true})}catch(e){}});
 // Load each region, then rebuild the list in a fixed order (Scotland, rest of UK, Italy) so positions stay stable.
 [['uk','UK','data/cameras-uk.json'],['it','IT','data/cameras-it.json']].forEach(([k,code,url])=>{
@@ -594,6 +695,7 @@ syncChips();
 if(!store.get('spd-unit')&&lang==='it')unit='kmh'; // first visit in Italian: km/h
 setUnit(unit);
 setHud(store.get('spd-hud')==='1');
+updateNight();
 applyLang();
 }
 </script>
