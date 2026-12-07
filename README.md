@@ -28,7 +28,13 @@ Italian cameras come from OpenStreetMap (`data/cameras-it.json`): autovelox, Tut
 
 ## Language
 
-The "UK · English / Italia · Italiano" switch changes the interface, the spoken warnings and the summary at the bottom: English shows Scotland and the rest of the UK, Italian shows Italy. It also sets mph or km/h, which you can still change at the top.
+The English / Italiano switch changes the interface and the spoken warnings. Alerts work for the UK and Italy whichever language you pick, and units stay as you set them at the top (the first visit in Italian starts in km/h).
+
+## Disclaimer and information page
+
+Every time the app opens it shows a pop-up saying it's a free app and that we accept no liability for the accuracy of the information. "I understand" closes it.
+
+`info.html` holds everything else, in English and Italian: how the alerts work, camera counts and dates for each country (read live from the data files), what isn't covered, the terms and conditions (`info.html#terms`), privacy, and credits and licences. It shares the language choice with the app.
 
 ## Data files
 

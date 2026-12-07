@@ -63,6 +63,8 @@ jobs:
             # A small weekly commit also stops GitHub pausing this schedule after 60 quiet days.
             git commit -am "Weekly camera list check: no changes"
           fi
+          # Someone may have pushed while the refresh ran: put this commit on top of theirs
+          git pull --rebase origin main
           git push
 
       - name: Open an issue if average speed routes changed

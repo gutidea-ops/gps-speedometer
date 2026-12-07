@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0d10">
+<title>Information and terms · GPS Speedometer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b0d10;--panel:#14171c;--line:#262b33;--ink:#f3f3ef;--dim:#8d949e;--red:#ff3d2e;--body:#d9dbdf}
+*{box-sizing:border-box}
+html{scroll-padding-top:84px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Barlow,system-ui,sans-serif;padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);-webkit-tap-highlight-color:transparent}
+a{color:var(--ink);text-underline-offset:3px}
+a:focus-visible,button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+header{position:sticky;top:0;z-index:5;background:rgba(11,13,16,.94);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
+.bar{max-width:760px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 14px}
+.back{display:inline-flex;align-items:center;gap:4px;min-height:44px;padding-right:8px;text-decoration:none;font-weight:600;font-size:17px}
+.back span:first-child{font-size:26px;line-height:1;margin-top:-3px}
+.seg{display:flex;padding:3px;border:1px solid var(--line);border-radius:999px;background:var(--panel)}
+.seg button{border:0;background:none;min-height:40px;padding:0 13px;border-radius:999px;font:600 15px Barlow,sans-serif;color:var(--dim);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+main{max-width:760px;margin:0 auto;padding:22px 18px 56px}
+h1,h2{font-family:"Barlow Semi Condensed",Barlow,sans-serif;text-wrap:balance}
+h1{font-size:36px;line-height:1.1;margin:6px 0 8px}
+h2{font-size:26px;line-height:1.2;margin:44px 0 12px}
+h3{font-size:18px;line-height:1.3;margin:0 0 6px}
+p,li{color:var(--body);max-width:68ch}
+p{margin:0 0 12px}
+ul,ol{padding-left:1.25em;margin:0 0 12px}
+li{margin-bottom:8px}
+.lede{color:var(--dim);font-size:18px}
+.warn{margin:20px 0 0;padding:16px 18px;border:1px solid #4a2622;border-left:4px solid var(--red);border-radius:14px;background:#1a1210}
+.warn h2{margin:0 0 6px;font-size:22px}
+.warn p:last-child{margin:0}
+.toc{margin:22px 0 0;padding:14px 18px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+.toc h2{margin:0 0 6px;font-size:15px;font-family:Barlow,sans-serif;font-weight:600;color:var(--dim);text-transform:uppercase;letter-spacing:.06em}
+.toc ol{margin:0;columns:2 220px;column-gap:24px}
+.toc li{margin:0;break-inside:avoid}
+.toc a{display:inline-flex;align-items:center;min-height:40px}
+.cards{display:grid;gap:14px;margin:16px 0 0}
+.card{padding:16px 18px;border:1px solid var(--line);border-radius:16px;background:var(--panel)}
+.big{display:flex;align-items:baseline;gap:8px;margin:2px 0 8px}
+.big b{font:700 44px/1 "Barlow Semi Condensed",Barlow,sans-serif;font-variant-numeric:tabular-nums}
+.big span{color:var(--dim)}
+dl{margin:0;display:grid;gap:2px}
+dl .row{display:flex;justify-content:space-between;gap:16px;padding:6px 0;border-top:1px solid var(--line)}
+dl .row[hidden]{display:none}
+dt{color:var(--body)}
+dd{margin:0;font-family:"Barlow Semi Condensed",Barlow,sans-serif;font-weight:600;font-size:18px;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.src{margin:12px 0 0;font-size:15px;color:var(--dim)}
+.src a{color:var(--dim)}
+.terms{counter-reset:t;list-style:none;padding:0}
+.terms>li{counter-increment:t;margin:0 0 18px}
+.terms h3::before{content:counter(t) ". ";color:var(--dim)}
+.updated{color:var(--dim);font-size:15px}
+footer{margin-top:48px;padding-top:18px;border-top:1px solid var(--line)}
+.home{display:flex;justify-content:center;align-items:center;min-height:54px;border-radius:14px;background:var(--ink);color:var(--bg);font-weight:600;font-size:18px;text-decoration:none}
+.fine{margin-top:14px;font-size:14px;color:var(--dim);text-align:center}
+@media (min-width:640px){.cards{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <a class="back" id="back" href="index.html"><span aria-hidden="true">‹</span><span id="back-t">Speedometer</span></a>
+    <div class="seg" role="group" aria-label="Language" id="langgrp">
+      <button id="l-en" lang="en" aria-pressed="true">English</button>
+      <button id="l-it" lang="it" aria-pressed="false">Italiano</button>
+    </div>
+  </div>
+</header>
+
+<main>
+<!-- ============================ ENGLISH ============================ -->
+<article lang="en">
+  <h1>Information and terms</h1>
+  <p class="lede">How GPS Speedometer works, where its camera data comes from, and the terms for using it.</p>
+
+  <section class="warn" aria-labelledby="en-disc">
+    <h2 id="en-disc">Disclaimer</h2>
+    <p>GPS Speedometer is a free app. Camera locations and speed limits come from public and volunteer sources and may be incomplete, out of date or wrong, and the speed shown is an estimate from your phone's GPS. We accept no liability for the accuracy of this information, or for any fine, penalty, accident or loss that results from using it. Road signs and the law always come first.</p>
+  </section>
+
+  <nav class="toc" aria-labelledby="en-toc">
+    <h2 id="en-toc">On this page</h2>
+    <ol>
+      <li><a href="#en-how">How the alerts work</a></li>
+      <li><a href="#en-data">Camera data</a></li>
+      <li><a href="#en-missing">What isn't covered</a></li>
+      <li><a href="#en-terms">Terms and conditions</a></li>
+      <li><a href="#en-privacy">Privacy</a></li>
+      <li><a href="#en-credits">Credits and licences</a></li>
+    </ol>
+  </nav>
+
+  <section aria-labelledby="en-how">
+    <h2 id="en-how">How the alerts work</h2>
+    <ul>
+      <li>Press <b>Start</b> and the app reads your phone's GPS to show your speed. The screen stays on while it runs.</li>
+      <li>It only warns you about cameras ahead, roughly in the direction you're travelling. Cameras behind you or off to the side are ignored.</li>
+      <li>The faster you go, the earlier the warning: about 30 seconds ahead, between 350 metres and 1 kilometre.</li>
+      <li>The alert shows the type of camera, how far away it is and the speed limit there. It turns red if you're over the limit. You can add a beep and a spoken warning.</li>
+      <li>Each camera warns you once, and won't repeat for 3 minutes.</li>
+      <li>Limits are shown in the road's own units, mph in the UK and km/h in Italy, with a conversion if your speedometer is set to the other unit.</li>
+      <li>On Scotland's average speed routes, such as the A9, a banner shows the route and your average speed since you joined it.</li>
+      <li>Mobile camera sites can be switched off, because a van or officer is only there some of the time. Dormant sites in Scotland, which are in place but not currently used, are off unless you turn them on.</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="en-data">
+    <h2 id="en-data">Camera data</h2>
+    <p>The camera lists are refreshed automatically every week from the sources below.</p>
+    <div class="cards">
+      <div class="card">
+        <h3>Scotland</h3>
+        <div class="big"><b data-k="sc_active">–</b><span>active sites</span></div>
+        <dl>
+          <div class="row"><dt>Fixed cameras</dt><dd data-k="sc_F">–</dd></div>
+          <div class="row"><dt>Mobile camera sites</dt><dd data-k="sc_M">–</dd></div>
+          <div class="row"><dt>Red light cameras</dt><dd data-k="sc_R">–</dd></div>
+          <div class="row"><dt>Average speed routes</dt><dd data-k="sc_A">–</dd></div>
+          <div class="row"><dt>Dormant sites</dt><dd data-k="sc_dorm">–</dd></div>
+        </dl>
+        <p class="src">Source: Safety Camera Programme Scotland (Police Scotland). Published list dated <span data-k="sc_date">–</span>, last checked <span data-k="sc_checked_date">–</span>.</p>
+      </div>
+      <div class="card">
+        <h3>England, Wales and Northern Ireland</h3>
+        <div class="big"><b data-k="uk_total">–</b><span>cameras</span></div>
+        <dl>
+          <div class="row"><dt>Fixed speed cameras</dt><dd data-k="uk_F">–</dd></div>
+          <div class="row"><dt>Average speed cameras</dt><dd data-k="uk_A">–</dd></div>
+          <div class="row"><dt>Red light cameras</dt><dd data-k="uk_R">–</dd></div>
+          <div class="row"><dt>Mobile camera sites</dt><dd data-k="uk_M">–</dd></div>
+          <div class="row"><dt>Speed limit known</dt><dd data-k="uk_lim">–</dd></div>
+          <div class="row"><dt>…of which taken from the road</dt><dd data-k="uk_road">–</dd></div>
+          <div class="row"><dt>Added from council and TfL lists</dt><dd data-k="uk_added">–</dd></div>
+        </dl>
+        <p class="src">Sources: OpenStreetMap volunteers, Surrey County Council, Leeds City Council and Transport for London (2019 list). Updated <span data-k="uk_date">–</span>.</p>
+      </div>
+      <div class="card">
+        <h3>Italy</h3>
+        <div class="big"><b data-k="it_total">–</b><span>cameras</span></div>
+        <dl>
+          <div class="row"><dt>Fixed speed cameras</dt><dd data-k="it_F">–</dd></div>
+          <div class="row"><dt>Average speed (Tutor)</dt><dd data-k="it_A">–</dd></div>
+          <div class="row"><dt>Red light cameras</dt><dd data-k="it_R">–</dd></div>
+          <div class="row"><dt>Mobile camera sites</dt><dd data-k="it_M">–</dd></div>
+          <div class="row"><dt>Speed limit known</dt><dd data-k="it_lim">–</dd></div>
+          <div class="row"><dt>…of which taken from the road</dt><dd data-k="it_road">–</dd></div>
+        </dl>
+        <p class="src">Source: OpenStreetMap volunteers. Updated <span data-k="it_date">–</span>.</p>
+      </div>
+    </div>
+    <p class="src">Where a camera has no limit of its own, the app uses the limit mapped on the road it sits on. Those limits are a best guess.</p>
+  </section>
+
+  <section aria-labelledby="en-missing">
+    <h2 id="en-missing">What isn't covered</h2>
+    <ul>
+      <li>Police using hand-held speed guns or unmarked cars, unless they're at a known mobile site.</li>
+      <li>Temporary cameras, for example at roadworks.</li>
+      <li>Cameras that volunteers haven't mapped yet. Outside Scotland, coverage is best in London, Surrey and Leeds, where official lists are added.</li>
+      <li>In Italy, the Ministry of Infrastructure's national register of speed cameras isn't used, so Italian data relies on OpenStreetMap, and mobile checks are often missing.</li>
+      <li>Countries other than the UK and Italy.</li>
+    </ul>
+    <p>No alert doesn't mean no camera.</p>
+  </section>
+
+  <section aria-labelledby="en-terms">
+    <h2 id="en-terms">Terms and conditions</h2>
+    <p class="updated">Last updated: 7 December 2026</p>
+    <p>By using GPS Speedometer ("the app") you accept these terms. If you don't accept them, please don't use the app.</p>
+    <ol class="terms">
+      <li><h3>A free app</h3><p>The app is a free personal project. There's no charge, no account and nothing to buy. It isn't affiliated with or endorsed by Police Scotland, any council, Transport for London, OpenStreetMap or any government body.</p></li>
+      <li><h3>Information only</h3><p>The app is a driving aid that gives information only. It doesn't replace your own attention, the road signs, your vehicle's speedometer or the law. If the app and a road sign disagree, follow the sign.</p></li>
+      <li><h3>Accuracy</h3><p>Camera locations and speed limits come from third parties: the Safety Camera Programme Scotland, OpenStreetMap volunteers, Surrey County Council, Leeds City Council and Transport for London. Some limits are worked out by the app from the road the camera is on. Cameras are added, moved and switched off all the time, and the lists can be out of date. GPS speed and position can be wrong, for example in tunnels, between tall buildings or with a weak signal.</p></li>
+      <li><h3>No warranty</h3><p>The app and its information are provided "as is" and "as available", without any warranty that they are accurate, complete, up to date, available or free of errors.</p></li>
+      <li><h3>Limitation of liability</h3><p>To the fullest extent the law allows, we accept no liability for any loss or damage that results from using, or relying on, the app or its information. This includes fines, penalty points, driving bans, accidents, injury, damage to property and any other loss.</p><p>Nothing in these terms excludes or limits any liability that the law doesn't allow to be excluded or limited, such as liability for death or personal injury caused by negligence, for fraud, or for wilful misconduct or gross negligence. Your statutory rights as a consumer are not affected.</p></li>
+      <li><h3>Safe and lawful use</h3><p>You're responsible for driving safely and within the law. Set the app up and fix the phone in a holder before you set off, and don't handle it while driving: holding and using a phone while driving is illegal in both the UK and Italy. If you have a passenger, let them use the phone.</p><p>The app only shows the locations of known cameras from published lists. It doesn't detect or interfere with speed-measuring equipment. It's your responsibility to make sure that using it is allowed wherever you drive.</p></li>
+      <li><h3>Third-party data</h3><p>Camera data remains subject to the terms and licences of its sources, listed under Credits and licences. We don't control those sources and aren't responsible for what they contain.</p></li>
+      <li><h3>Changes</h3><p>We may change the app, its data sources or these terms, or stop offering the app, at any time. The date above shows when these terms last changed.</p></li>
+      <li><h3>Contact</h3><p>To report a wrong or missing camera, or to ask about these terms, open an issue on the project's <a href="https://github.com/gutidea-ops/gps-speedometer/issues">GitHub page</a>.</p></li>
+    </ol>
+  </section>
+
+  <section aria-labelledby="en-privacy">
+    <h2 id="en-privacy">Privacy</h2>
+    <ul>
+      <li>Your location is used only on your phone, to work out your speed and the cameras ahead. It's never sent to us or stored.</li>
+      <li>Your choices (units, language and alert settings) are saved in your browser on this device. Clearing the site's data removes them.</li>
+      <li>Trip figures such as distance, time and average speed aren't saved. They reset when you close the page.</li>
+      <li>The app is hosted by Render and loads its fonts from Google Fonts. Like any website, they receive your IP address and basic browser details when the page loads.</li>
+      <li>There are no accounts, no tracking or advertising cookies, no analytics and no ads.</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="en-credits">
+    <h2 id="en-credits">Credits and licences</h2>
+    <ul>
+      <li>Scotland: camera sites published by the Safety Camera Programme Scotland (Police Scotland) at <a href="https://www.safetycameras.gov.scot/">safetycameras.gov.scot</a>.</li>
+      <li>Camera locations and road speed limits from OpenStreetMap, © OpenStreetMap contributors, available under the <a href="https://www.openstreetmap.org/copyright">Open Database Licence (ODbL)</a>.</li>
+      <li>Safety camera sites from Surrey County Council and Leeds City Council open data.</li>
+      <li>Transport for London's published list of safety camera sites (2019).</li>
+      <li>Barlow typeface by Jeremy Tribby, under the SIL Open Font License.</li>
+    </ul>
+    <p>The combined camera lists are available under the ODbL in the project's <a href="https://github.com/gutidea-ops/gps-speedometer">GitHub repository</a>.</p>
+  </section>
+</article>
+
+<!-- ============================ ITALIANO ============================ -->
+<article lang="it" hidden>
+  <h1>Informazioni e termini</h1>
+  <p class="lede">Come funziona Tachimetro GPS, da dove provengono i dati sugli autovelox e i termini d'uso.</p>
+
+  <section class="warn" aria-labelledby="it-disc">
+    <h2 id="it-disc">Avvertenza</h2>
+    <p>Tachimetro GPS è un'app gratuita. Le posizioni degli autovelox e i limiti di velocità provengono da fonti pubbliche e da volontari e possono essere incompleti, non aggiornati o errati; la velocità mostrata è una stima del GPS del telefono. Non ci assumiamo alcuna responsabilità per l'accuratezza di queste informazioni né per multe, sanzioni, incidenti o danni derivanti dal loro uso. La segnaletica stradale e il Codice della Strada vengono sempre prima.</p>
+  </section>
+
+  <nav class="toc" aria-labelledby="it-toc">
+    <h2 id="it-toc">In questa pagina</h2>
+    <ol>
+      <li><a href="#it-how">Come funzionano gli avvisi</a></li>
+      <li><a href="#it-data">Dati sugli autovelox</a></li>
+      <li><a href="#it-missing">Cosa non è incluso</a></li>
+      <li><a href="#it-terms">Termini e condizioni</a></li>
+      <li><a href="#it-privacy">Privacy</a></li>
+      <li><a href="#it-credits">Crediti e licenze</a></li>
+    </ol>
+  </nav>
+
+  <section aria-labelledby="it-how">
+    <h2 id="it-how">Come funzionano gli avvisi</h2>
+    <ul>
+      <li>Premi <b>Avvia</b> e l'app legge il GPS del telefono per mostrarti la velocità. Lo schermo resta acceso finché è in funzione.</li>
+      <li>Ti avvisa solo degli autovelox davanti a te, più o meno nella direzione in cui stai andando. Quelli alle tue spalle o di lato vengono ignorati.</li>
+      <li>Più vai veloce, prima arriva l'avviso: circa 30 secondi prima, tra 350 metri e 1 chilometro.</li>
+      <li>L'avviso mostra il tipo di autovelox, la distanza e il limite di velocità in quel punto. Diventa rosso se sei oltre il limite. Puoi aggiungere un segnale acustico e un avviso vocale.</li>
+      <li>Ogni autovelox ti avvisa una sola volta e non si ripete per 3 minuti.</li>
+      <li>I limiti sono mostrati nell'unità della strada, km/h in Italia e mph nel Regno Unito, con la conversione se il tachimetro usa l'altra unità.</li>
+      <li>Sulle tratte a velocità media della Scozia, come la A9, un banner mostra la tratta e la tua velocità media da quando l'hai imboccata.</li>
+      <li>Le postazioni mobili si possono disattivare, perché la pattuglia o il furgone c'è solo a volte. Le postazioni dormienti in Scozia, installate ma al momento non in uso, restano disattivate se non le attivi tu.</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="it-data">
+    <h2 id="it-data">Dati sugli autovelox</h2>
+    <p>Gli elenchi si aggiornano automaticamente ogni settimana dalle fonti qui sotto.</p>
+    <div class="cards">
+      <div class="card">
+        <h3>Italia</h3>
+        <div class="big"><b data-k="it_total">–</b><span>autovelox</span></div>
+        <dl>
+          <div class="row"><dt>Autovelox fissi</dt><dd data-k="it_F">–</dd></div>
+          <div class="row"><dt>Velocità media (Tutor)</dt><dd data-k="it_A">–</dd></div>
+          <div class="row"><dt>Telecamere semaforo rosso</dt><dd data-k="it_R">–</dd></div>
+          <div class="row"><dt>Postazioni mobili</dt><dd data-k="it_M">–</dd></div>
+          <div class="row"><dt>Limite di velocità noto</dt><dd data-k="it_lim">–</dd></div>
+          <div class="row"><dt>…di cui ricavati dalla strada</dt><dd data-k="it_road">–</dd></div>
+        </dl>
+        <p class="src">Fonte: volontari di OpenStreetMap. Aggiornato il <span data-k="it_date">–</span>.</p>
+      </div>
+      <div class="card">
+        <h3>Scozia</h3>
+        <div class="big"><b data-k="sc_active">–</b><span>postazioni attive</span></div>
+        <dl>
+          <div class="row"><dt>Autovelox fissi</dt><dd data-k="sc_F">–</dd></div>
+          <div class="row"><dt>Postazioni mobili</dt><dd data-k="sc_M">–</dd></div>
+          <div class="row"><dt>Telecamere semaforo rosso</dt><dd data-k="sc_R">–</dd></div>
+          <div class="row"><dt>Tratte a velocità media</dt><dd data-k="sc_A">–</dd></div>
+          <div class="row"><dt>Postazioni dormienti</dt><dd data-k="sc_dorm">–</dd></div>
+        </dl>
+        <p class="src">Fonte: Safety Camera Programme Scotland (Police Scotland). Elenco pubblicato il <span data-k="sc_date">–</span>, ultimo controllo il <span data-k="sc_checked_date">–</span>.</p>
+      </div>
+      <div class="card">
+        <h3>Inghilterra, Galles e Irlanda del Nord</h3>
+        <div class="big"><b data-k="uk_total">–</b><span>autovelox</span></div>
+        <dl>
+          <div class="row"><dt>Autovelox fissi</dt><dd data-k="uk_F">–</dd></div>
+          <div class="row"><dt>Velocità media</dt><dd data-k="uk_A">–</dd></div>
+          <div class="row"><dt>Telecamere semaforo rosso</dt><dd data-k="uk_R">–</dd></div>
+          <div class="row"><dt>Postazioni mobili</dt><dd data-k="uk_M">–</dd></div>
+          <div class="row"><dt>Limite di velocità noto</dt><dd data-k="uk_lim">–</dd></div>
+          <div class="row"><dt>…di cui ricavati dalla strada</dt><dd data-k="uk_road">–</dd></div>
+          <div class="row"><dt>Aggiunti da elenchi di enti locali e TfL</dt><dd data-k="uk_added">–</dd></div>
+        </dl>
+        <p class="src">Fonti: volontari di OpenStreetMap, Surrey County Council, Leeds City Council e Transport for London (elenco 2019). Aggiornato il <span data-k="uk_date">–</span>.</p>
+      </div>
+    </div>
+    <p class="src">Se un autovelox non ha un limite proprio, l'app usa il limite indicato sulla strada in cui si trova. Questi limiti sono una stima.</p>
+  </section>
+
+  <section aria-labelledby="it-missing">
+    <h2 id="it-missing">Cosa non è incluso</h2>
+    <ul>
+      <li>Controlli con telelaser o auto civetta, a meno che non avvengano in una postazione mobile nota.</li>
+      <li>Autovelox temporanei, ad esempio nei cantieri.</li>
+      <li>Gli autovelox che i volontari non hanno ancora mappato. Fuori dalla Scozia, la copertura migliore è a Londra, nel Surrey e a Leeds, dove si aggiungono elenchi ufficiali.</li>
+      <li>In Italia non viene usato il censimento nazionale degli autovelox del Ministero delle Infrastrutture, quindi i dati italiani si basano su OpenStreetMap e i controlli mobili spesso mancano.</li>
+      <li>Paesi diversi da Italia e Regno Unito.</li>
+    </ul>
+    <p>Nessun avviso non significa nessun autovelox.</p>
+  </section>
+
+  <section aria-labelledby="it-terms">
+    <h2 id="it-terms">Termini e condizioni</h2>
+    <p class="updated">Ultimo aggiornamento: 7 dicembre 2026</p>
+    <p>Usando Tachimetro GPS ("l'app") accetti questi termini. Se non li accetti, non usare l'app.</p>
+    <ol class="terms">
+      <li><h3>Un'app gratuita</h3><p>L'app è un progetto personale gratuito. Non ci sono costi, account o acquisti. Non è affiliata né approvata da Police Scotland, enti locali, Transport for London, OpenStreetMap o altri enti pubblici.</p></li>
+      <li><h3>Solo a scopo informativo</h3><p>L'app è un aiuto alla guida che fornisce solo informazioni. Non sostituisce la tua attenzione, la segnaletica stradale, il tachimetro del veicolo né la legge. Se l'app e un cartello non coincidono, segui il cartello.</p></li>
+      <li><h3>Accuratezza</h3><p>Le posizioni degli autovelox e i limiti di velocità provengono da terzi: Safety Camera Programme Scotland, volontari di OpenStreetMap, Surrey County Council, Leeds City Council e Transport for London. Alcuni limiti sono ricavati dall'app dalla strada su cui si trova l'autovelox. Gli autovelox vengono aggiunti, spostati e disattivati di continuo e gli elenchi possono non essere aggiornati. Velocità e posizione GPS possono essere errate, ad esempio in galleria, tra edifici alti o con segnale debole.</p></li>
+      <li><h3>Nessuna garanzia</h3><p>L'app e le sue informazioni sono fornite "così come sono" e "come disponibili", senza alcuna garanzia che siano accurate, complete, aggiornate, disponibili o prive di errori.</p></li>
+      <li><h3>Limitazione di responsabilità</h3><p>Nei limiti massimi consentiti dalla legge, non ci assumiamo alcuna responsabilità per perdite o danni derivanti dall'uso dell'app o delle sue informazioni, o dall'affidamento su di esse. Ciò comprende multe, decurtazione di punti, sospensione o ritiro della patente, incidenti, lesioni, danni a cose e qualsiasi altra perdita.</p><p>Nulla in questi termini esclude o limita la responsabilità che per legge non può essere esclusa o limitata, come quella per morte o lesioni personali causate da negligenza, per frode o per dolo o colpa grave (art. 1229 del Codice Civile). Restano salvi i diritti che la legge ti riconosce come consumatore.</p></li>
+      <li><h3>Uso sicuro e conforme alla legge</h3><p>Sei responsabile di guidare in sicurezza e nel rispetto della legge. Configura l'app e fissa il telefono in un supporto prima di partire, e non toccarlo durante la guida: usare il telefono tenendolo in mano mentre si guida è vietato sia in Italia sia nel Regno Unito. Se hai un passeggero, lascia che sia lui a usare il telefono.</p><p>L'app mostra solo le posizioni di autovelox noti tratte da elenchi pubblicati. Non rileva né disturba le apparecchiature di misurazione della velocità. Sta a te verificare che il suo uso sia consentito ovunque guidi.</p></li>
+      <li><h3>Dati di terzi</h3><p>I dati sugli autovelox restano soggetti ai termini e alle licenze delle rispettive fonti, elencate in Crediti e licenze. Non controlliamo queste fonti e non siamo responsabili del loro contenuto.</p></li>
+      <li><h3>Modifiche</h3><p>Possiamo modificare l'app, le fonti dei dati o questi termini, o smettere di offrire l'app, in qualsiasi momento. La data in alto indica l'ultima modifica.</p></li>
+      <li><h3>Contatti</h3><p>Per segnalare un autovelox errato o mancante, o per domande su questi termini, apri una segnalazione (issue) sulla <a href="https://github.com/gutidea-ops/gps-speedometer/issues">pagina GitHub</a> del progetto.</p></li>
+    </ol>
+  </section>
+
+  <section aria-labelledby="it-privacy">
+    <h2 id="it-privacy">Privacy</h2>
+    <ul>
+      <li>La tua posizione viene usata solo sul telefono, per calcolare la velocità e gli autovelox davanti a te. Non viene mai inviata a noi né salvata.</li>
+      <li>Le tue scelte (unità, lingua e impostazioni degli avvisi) sono salvate nel browser su questo dispositivo. Cancellando i dati del sito vengono rimosse.</li>
+      <li>I dati del viaggio, come distanza, tempo e velocità media, non vengono salvati: si azzerano quando chiudi la pagina.</li>
+      <li>L'app è ospitata da Render e carica i caratteri da Google Fonts. Come per qualsiasi sito, ricevono il tuo indirizzo IP e informazioni di base sul browser quando la pagina si carica.</li>
+      <li>Niente account, cookie di tracciamento o pubblicitari, statistiche né pubblicità.</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="it-credits">
+    <h2 id="it-credits">Crediti e licenze</h2>
+    <ul>
+      <li>Scozia: postazioni pubblicate dal Safety Camera Programme Scotland (Police Scotland) su <a href="https://www.safetycameras.gov.scot/">safetycameras.gov.scot</a>.</li>
+      <li>Posizioni degli autovelox e limiti di velocità delle strade da OpenStreetMap, © contributori di OpenStreetMap, disponibili con licenza <a href="https://www.openstreetmap.org/copyright">Open Database License (ODbL)</a>.</li>
+      <li>Postazioni autovelox dai dati aperti di Surrey County Council e Leeds City Council.</li>
+      <li>Elenco delle postazioni autovelox pubblicato da Transport for London (2019).</li>
+      <li>Carattere Barlow di Jeremy Tribby, con licenza SIL Open Font License.</li>
+    </ul>
+    <p>Gli elenchi combinati sono disponibili con licenza ODbL nel <a href="https://github.com/gutidea-ops/gps-speedometer">repository GitHub</a> del progetto.</p>
+  </section>
+</article>
+
+<footer>
+  <a class="home" href="index.html" id="home"><span data-en="Back to the speedometer" data-it="Torna al tachimetro">Back to the speedometer</span></a>
+  <p class="fine" data-en="GPS Speedometer · free app · not affiliated with any police force or government body" data-it="Tachimetro GPS · app gratuita · non affiliata a forze di polizia o enti pubblici">GPS Speedometer · free app · not affiliated with any police force or government body</p>
+</footer>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+let lang=(()=>{const s=LS.get('spd-lang');return s==='en'||s==='it'?s:((navigator.language||'').toLowerCase().startsWith('it')?'it':'en')})();
+const UI={en:{doc:'Information and terms · GPS Speedometer',back:'Speedometer',grp:'Language'},it:{doc:'Informazioni e termini · Tachimetro GPS',back:'Tachimetro',grp:'Lingua'}};
+const V={};
+const loc=()=>lang==='it'?'it-IT':'en-GB';
+function nf(n){return typeof n==='number'?n.toLocaleString(loc()):'–'}
+function df(s){if(!s)return'–';const d=new Date(s+'T12:00:00Z');return isNaN(d)?s:d.toLocaleDateString(loc(),{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'})}
+function fill(){
+  document.querySelectorAll('[data-k]').forEach(el=>{
+    const k=el.dataset.k,v=V[k];
+    el.textContent=k.endsWith('_date')?df(v):nf(v);
+    const row=el.closest('.row');if(row)row.hidden=v===0;
+  });
+}
+function apply(){
+  document.documentElement.lang=lang;document.title=UI[lang].doc;
+  document.querySelectorAll('article[lang]').forEach(a=>a.hidden=a.getAttribute('lang')!==lang);
+  $('l-en').setAttribute('aria-pressed',String(lang==='en'));
+  $('l-it').setAttribute('aria-pressed',String(lang==='it'));
+  $('langgrp').setAttribute('aria-label',UI[lang].grp);
+  $('back-t').textContent=UI[lang].back;
+  document.querySelectorAll('[data-en]').forEach(el=>el.textContent=el.dataset[lang]);
+  fill();
+}
+function setLang(l){if(l===lang)return;lang=l;LS.set('spd-lang',l);apply()}
+$('l-en').addEventListener('click',()=>setLang('en'));
+$('l-it').addEventListener('click',()=>setLang('it'));
+
+// "info.html#terms" (from the app's pop-up) and other plain anchors go to the section in the current language
+function toHash(){
+  const h=decodeURIComponent(location.hash.slice(1));if(!h)return;
+  const el=document.getElementById(h.startsWith(lang+'-')?h:lang+'-'+h.replace(/^(en|it)-/,''));
+  if(el)el.scrollIntoView();
+}
+addEventListener('hashchange',toHash);
+
+// Going back to the app: use the browser's back step when we came from it, so a running trip isn't lost
+function backToApp(e){
+  try{
+    const r=document.referrer&&new URL(document.referrer);
+    if(r&&r.origin===location.origin&&/(\/|index\.html)$/.test(r.pathname)&&history.length>1){e.preventDefault();history.back()}
+  }catch(_){}
+}
+$('back').addEventListener('click',backToApp);
+$('home').addEventListener('click',backToApp);
+
+async function getJSON(u){try{const r=await fetch(u,{cache:'no-cache'});return r.ok?await r.json():null}catch(e){return null}}
+async function load(){
+  const [sc,uk,it,page]=await Promise.all([
+    getJSON('data/cameras.json'),getJSON('data/cameras-uk.json'),getJSON('data/cameras-it.json'),
+    fetch('index.html',{cache:'no-cache'}).then(r=>r.ok?r.text():'').catch(()=>'')
+  ]);
+  const n=(rows,f)=>rows.filter(f).length;
+  if(Array.isArray(sc)){
+    const a=sc.filter(r=>!r[7]);
+    V.sc_active=a.length;V.sc_F=n(a,r=>r[5]==='F');V.sc_M=n(a,r=>r[5]==='M');
+    V.sc_R=n(a,r=>r[5]==='R'||r[5]==='D');V.sc_dorm=sc.length-a.length;
+  }
+  const m1=page.match(/DATA_DATE\*\/'([^']+)'/),m2=page.match(/CHECKED\*\/'([^']+)'/),z=page.match(/const ZONES=\[([\s\S]*?)\n\];/);
+  if(m1)V.sc_date=m1[1];if(m2)V.sc_checked_date=m2[1];if(z)V.sc_A=(z[1].match(/\{n:/g)||[]).length;
+  for(const [p,d] of [['uk',uk],['it',it]]){
+    if(!d)continue;const c=Array.isArray(d.cameras)?d.cameras:[],s=d.stats||{};
+    V[p+'_total']=typeof d.count==='number'?d.count:c.length;
+    V[p+'_F']=n(c,r=>r[5]==='F');V[p+'_A']=n(c,r=>r[5]==='A');V[p+'_R']=n(c,r=>r[5]==='R'||r[5]==='D');V[p+'_M']=n(c,r=>r[5]==='M');
+    if(typeof s.with_limit==='number')V[p+'_lim']=s.with_limit;
+    if(typeof s.limits_from_road==='number')V[p+'_road']=s.limits_from_road;
+    if(d.updated)V[p+'_date']=d.updated;
+    if(p==='uk'&&s.sources)V.uk_added=Object.values(s.sources).reduce((t,x)=>t+(x&&typeof x.added==='number'?x.added:0),0);
+  }
+  fill();
+}
+
+apply();
+requestAnimationFrame(toHash);
+load();
+</script>
+</body>
+</html>
