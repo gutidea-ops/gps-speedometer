@@ -81,8 +81,17 @@ IT_LIMITS = {10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 130, 150}
 IT_IMPLICIT = {"it:urban": 50, "it:rural": 90, "it:trunk": 110, "it:motorway": 130}
 
 
+# The workflow step is stopped after 45 minutes, which loses everything. Stop starting new
+# Overpass work after this budget so the step always ends cleanly and keeps last week's files.
+DEADLINE = time.monotonic() + float(os.environ.get("OSM_BUDGET_MIN", "38")) * 60
+
+
+def remaining():
+    return DEADLINE - time.monotonic()
+
+
 def warn(msg):
-    print(f"::warning::{msg}")
+    print(f"::warning::{msg}", flush=True)
 
 
 def http_get(url, timeout=120):
@@ -96,17 +105,29 @@ def overpass(query):
     last = None
     for url in ENDPOINTS:
         for attempt in range(3):
+            if remaining() < 90:
+                raise RuntimeError(f"time budget used up (last error: {last})")
+            t0 = time.time()
             try:
                 req = urllib.request.Request(url, data=body, headers={"User-Agent": USER_AGENT})
-                with urllib.request.urlopen(req, timeout=660) as r:
-                    data = json.loads(r.read().decode("utf-8"))
+                with urllib.request.urlopen(req, timeout=min(660, remaining() - 60)) as r:
+                    chunks = []
+                    while True:
+                        b = r.read(1 << 16)
+                        if not b:
+                            break
+                        chunks.append(b)
+                        if remaining() < 30:
+                            raise TimeoutError("time budget used up while downloading")
+                data = json.loads(b"".join(chunks).decode("utf-8"))
                 if data.get("remark", "").lower().startswith(("runtime error", "error")):
                     raise RuntimeError(data["remark"])
+                print(f"{url}: {len(data['elements'])} elements in {time.time() - t0:.0f}s", flush=True)
                 return data["elements"]
             except Exception as e:
                 last = e
-                wait = 30 * (2 ** attempt)
-                print(f"{url} attempt {attempt + 1} failed: {e}; waiting {wait}s")
+                wait = max(0, min(30 * (2 ** attempt), remaining() - 120))
+                print(f"{url} attempt {attempt + 1} failed after {time.time() - t0:.0f}s: {e}; waiting {wait:.0f}s", flush=True)
                 time.sleep(wait)
     raise RuntimeError(f"All Overpass servers failed: {last}")
 
@@ -228,7 +249,7 @@ def build(elements, excluded, unit="mph"):
 
 # ---------- speed limits from the road ----------
 
-def fill_limits_from_roads(cams, unit, area=None, chunk=200, radius=25, fetch=None):
+def fill_limits_from_roads(cams, unit, area=None, chunk=200, radius=25, fetch=None, failures=None):
     """For cameras with no limit, use the maxspeed of the road they sit on, if unambiguous.
 
     OpenStreetMap cameras are looked up in one set-based query for the whole region (fast);
@@ -249,6 +270,8 @@ def fill_limits_from_roads(cams, unit, area=None, chunk=200, radius=25, fetch=No
                     ways[w["id"]] = w
         except Exception as e:
             warn(f"Road speed limit lookup failed ({what}): {e}")
+            if failures is not None:
+                failures.append(what)
         print(f"road limits: {what} took {time.time() - t0:.0f}s, {len(ways)} roads so far")
 
     if area and any(c["src"].startswith("O") for c in todo):
@@ -489,7 +512,21 @@ def refresh(region, stats):
                 warn(f"Official source {name} skipped: {e}")
                 s["sources"][name] = {"error": str(e)[:200]}
 
-    filled = fill_limits_from_roads(cams, region["unit"], region["area"])
+    failures = []
+    filled = fill_limits_from_roads(cams, region["unit"], region["area"], failures=failures)
+    if failures:
+        # Don't lose last week's road limits just because Overpass was busy today.
+        prev = {(r[3], r[4]): r[6] for r in previous.get("cameras", [])
+                if len(r) > 9 and r[9] == "r" and r[6] is not None}
+        kept = 0
+        for c in cams:
+            if c["limit"] is None:
+                limit = prev.get((round(c["lat"], 6), round(c["lon"], 6)))
+                if limit is not None:
+                    c["limit"], c["lo"] = limit, "r"
+                    kept += 1
+        filled += kept
+        print(f"road limits: kept {kept} from last week's list")
     s.update(total=len(cams), limits_from_road=filled,
              with_limit=sum(1 for c in cams if c["limit"] is not None))
     stats[region["key"]] = s
@@ -529,6 +566,9 @@ def main():
         changed = refresh(region, stats) or changed
     # Overpass is often busy for a few minutes: give any region that failed one more go.
     retry = [r for r in todo if r["key"] not in stats]
+    if retry and remaining() < 15 * 60:
+        warn(f"Not enough time left to retry {', '.join(r['label'] for r in retry)}; keeping last week's list.")
+        retry = []
     if retry:
         print(f"Retrying {', '.join(r['label'] for r in retry)} in 3 minutes")
         time.sleep(180)

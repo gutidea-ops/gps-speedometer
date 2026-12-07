@@ -40,6 +40,8 @@ jobs:
         id: osm
         timeout-minutes: 45
         # A commit message containing [uk-only] or [it-only] refreshes just that region.
+        env:
+          PYTHONUNBUFFERED: "1"
         run: python3 scripts/refresh_osm.py ${{ contains(github.event.head_commit.message, '[uk-only]') && 'uk' || '' }} ${{ contains(github.event.head_commit.message, '[it-only]') && 'it' || '' }}
 
       - name: Commit changes
