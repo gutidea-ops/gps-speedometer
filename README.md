@@ -1,6 +1,6 @@
 # GPS Speedometer
 
-A single-page speedometer that reads your phone's GPS, with mph / km/h, trip stats, a HUD (mirror) mode and speed camera alerts for the UK and Italy.
+A single-page speedometer that reads your phone's GPS, with mph / km/h, trip stats, night mode and speed camera alerts for the UK and Italy.
 
 Open it from an https:// address in Safari or Chrome, allow location access, and press Start. Add it to your home screen to use it like an app.
 

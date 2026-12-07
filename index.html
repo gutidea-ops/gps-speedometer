@@ -151,11 +151,10 @@ main{max-width:1100px;margin:0 auto;padding:10px max(4vw,16px) 28px;display:grid
   .stat b{display:block;font-size:clamp(24px,6.5vw,34px);font-weight:600;line-height:1.15;white-space:nowrap}
   .stat span{font-size:13px;color:var(--dim)}
   @media(max-width:560px),(orientation:landscape) and (max-height:560px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
-  .ctl{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px}
+  .ctl{display:grid;grid-template-columns:2fr 1fr;gap:10px}
   .ctl button{min-height:58px;border-radius:14px;border:1px solid var(--line);background:var(--panel);font-weight:600;font-size:17px}
   #go{background:var(--ink);color:var(--bg);border-color:var(--ink);font-size:19px}
   #go.on{background:var(--red);border-color:var(--red);color:#fff}
-  #hud[aria-pressed=true]{border-color:var(--ink);background:#22272e}
   .msg{margin:0;padding:12px 14px;border-radius:12px;background:#2a1513;border:1px solid #5a2620;color:#ffd9d4;font-size:15px}
   .cams{border-top:1px solid var(--line);padding-top:14px}
   .cams h2{font-size:17px;font-weight:600;margin:0 0 10px}
@@ -175,9 +174,6 @@ main{max-width:1100px;margin:0 auto;padding:10px max(4vw,16px) 28px;display:grid
   .chips .demo.on{color:var(--warn);border-color:var(--warn)}
   .note{margin:10px 0 0;font-size:13px;color:var(--dim)}
   .note a{color:var(--ink)}
-  body.hud .stats,body.hud .cams,body.hud .top h1{display:none}
-  body.hud .cluster,body.hud .alert,body.hud .zone{transform:scaleX(-1)}
-  body.hud{background:#000}
   </style>
   <div class="side">
     <section class="stats" aria-label="Trip">
@@ -190,7 +186,6 @@ main{max-width:1100px;margin:0 auto;padding:10px max(4vw,16px) 28px;display:grid
     <section class="ctl">
       <button id="go">Start</button>
       <button id="reset" data-t="reset">Reset</button>
-      <button id="hud" aria-pressed="false" title="Mirror the display for a windscreen reflection" data-tt="hudtip">HUD</button>
     </section>
     <section class="cams" aria-label="Camera alerts">
       <div class="opts">
@@ -264,7 +259,6 @@ html.night .alert.over{background:#3a0d09;border-color:#e0392b;color:#ffd0c8;ani
 html.night .alert.over .atext span,html.night .alert.over .aright span{color:#f0b5ac}
 html.night .zone{border-color:#4a463e}
 html.night .chips button[aria-pressed=true]{background:#17150f;border-color:#4d473c}
-html.night #hud[aria-pressed=true]{background:#17150f;border-color:#5d5546}
 html.night .msg{background:#170b09;border-color:#3d1a15;color:#e8b8b0}
 html.night .modal{background:rgba(0,0,0,.9)}
 html.night .mcard{background:#0a0b0c;border-color:#1f2125}
@@ -313,7 +307,7 @@ const TYPE={F:1,M:1,R:1,D:1,A:1};
 const L10N={
   en:{title:'Speedometer',doc:'GPS Speedometer',units:'Speed units',langaria:'Language',zone:'Average speed zone',youravg:'Your average',
     press:'Press Start to begin',top:'Top speed',avg:'Average',dist:'Distance',time:'Trip time',start:'Start',stop:'Stop',reset:'Reset',
-    hudtip:'Mirror the display for a windscreen reflection',alerts_h:'Speed camera alerts',c_alerts:'Alerts',c_beep:'Beep',c_voice:'Voice',
+    alerts_h:'Speed camera alerts',c_alerts:'Alerts',c_beep:'Beep',c_voice:'Voice',
     c_mobile:'Mobile van sites',infolink:'Information, camera data and terms',night_h:'Night mode',n_auto:'Auto',n_on:'On',n_off:'Off',lang_h:'Language',
     night_tip:'Auto switches to night mode at sunset and back at sunrise where you are.',d_title:'Before you drive',
     d_body:"GPS Speedometer is a free app. Camera locations and speed limits come from public and volunteer sources and may be incomplete, out of date or wrong. Your speed is an estimate from your phone's GPS.",
@@ -331,7 +325,7 @@ const L10N={
     src:{O:'OpenStreetMap',S:'Surrey County Council',L:'Leeds City Council',T:'TfL 2019 list'},voice:'en-GB',locale:'en-GB'},
   it:{title:'Tachimetro',doc:'Tachimetro GPS',units:'Unità di velocità',langaria:'Lingua',zone:'Zona a velocità media',youravg:'La tua media',
     press:'Premi Avvia per iniziare',top:'Velocità max',avg:'Media',dist:'Distanza',time:'Tempo di viaggio',start:'Avvia',stop:'Ferma',reset:'Azzera',
-    hudtip:'Specchia lo schermo per il riflesso sul parabrezza',alerts_h:'Avvisi autovelox',c_alerts:'Avvisi',c_beep:'Bip',c_voice:'Voce',
+    alerts_h:'Avvisi autovelox',c_alerts:'Avvisi',c_beep:'Bip',c_voice:'Voce',
     c_mobile:'Postazioni mobili',infolink:'Informazioni, dati autovelox e termini',night_h:'Modalità notte',n_auto:'Auto',n_on:'Attiva',n_off:'Disattiva',lang_h:'Lingua',
     night_tip:"In Auto la modalità notte si attiva al tramonto e si spegne all'alba, in base a dove ti trovi.",d_title:'Prima di partire',
     d_body:"Tachimetro GPS è un'app gratuita. Le posizioni degli autovelox e i limiti di velocità provengono da fonti pubbliche e da volontari e possono essere incompleti, non aggiornati o errati. La velocità è una stima del GPS del telefono.",
@@ -610,11 +604,6 @@ function setUnit(x){
   drawDial();render();
   if(last)camCheck(last.lat,last.lon,disp);
 }
-function setHud(on){
-  document.body.classList.toggle('hud',on);
-  $('hud').setAttribute('aria-pressed',String(on));
-  store.set('spd-hud',on?'1':'0');
-}
 function updateNight(){
   ['auto','on','off'].forEach(k=>$('n-'+k).setAttribute('aria-pressed',String(nightMode===k)));
   const n=SUN.night(nightMode,sunPos);
@@ -638,7 +627,6 @@ $('u-mph').addEventListener('click',()=>setUnit('mph'));
 $('u-kmh').addEventListener('click',()=>setUnit('kmh'));
 $('go').addEventListener('click',()=>{tick!==null?stop():start()});
 $('reset').addEventListener('click',()=>{max=0;dist=0;moving=0;elapsed=0;zoneD0=0;if(tick!==null)runStart=performance.now();render()});
-$('hud').addEventListener('click',()=>setHud(!document.body.classList.contains('hud')));
 ['auto','on','off'].forEach(k=>$('n-'+k).addEventListener('click',()=>setNight(k)));
 setInterval(updateNight,60000);
 $('demo').addEventListener('click',()=>{mode==='demo'?stop():startDemo()});
@@ -653,7 +641,6 @@ function applyLang(){
   document.documentElement.lang=lang;document.title=T('doc');
   document.querySelectorAll('[data-t]').forEach(e=>{e.textContent=T(e.dataset.t)});
   document.querySelectorAll('[data-ta]').forEach(e=>e.setAttribute('aria-label',T(e.dataset.ta)));
-  document.querySelectorAll('[data-tt]').forEach(e=>e.title=T(e.dataset.tt));
   $('l-en').setAttribute('aria-pressed',String(lang==='en'));$('l-it').setAttribute('aria-pressed',String(lang==='it'));
   run(tick!==null);
   if(tick===null)setStatus(null,T('press'));
@@ -694,7 +681,7 @@ requestAnimationFrame(()=>{try{$('d-ok').focus({preventScroll:true})}catch(e){}}
 syncChips();
 if(!store.get('spd-unit')&&lang==='it')unit='kmh'; // first visit in Italian: km/h
 setUnit(unit);
-setHud(store.get('spd-hud')==='1');
+try{localStorage.removeItem('spd-hud')}catch(e){} // setting left over from the removed HUD mode
 updateNight();
 applyLang();
 }
