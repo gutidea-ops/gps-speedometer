@@ -146,7 +146,15 @@ main{max-width:1100px;margin:0 auto;padding:10px max(4vw,16px) 28px;display:grid
   </section>
 
   <style>
-  .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+  .trip{border:1px solid var(--line);border-radius:16px;background:var(--panel);overflow:hidden}
+  .trip summary{list-style:none;display:flex;align-items:center;gap:10px;min-height:50px;padding:0 14px;cursor:pointer;font-weight:600;font-size:16px;-webkit-user-select:none;user-select:none}
+  .trip summary::-webkit-details-marker{display:none}
+  .trip summary:focus-visible{outline:2px solid var(--ink);outline-offset:-3px;border-radius:16px}
+  .tsum{margin-left:auto;color:var(--dim);font-weight:500;font-size:17px;white-space:nowrap}
+  .trip[open] .tsum{display:none}
+  .chev{width:20px;height:20px;flex:none;color:var(--dim);transition:transform .2s}
+  .trip[open] .chev{margin-left:auto;transform:rotate(180deg)}
+  .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border-top:1px solid var(--line)}
   .stat{background:var(--panel);padding:12px 14px}
   .stat b{display:block;font-size:clamp(24px,6.5vw,34px);font-weight:600;line-height:1.15;white-space:nowrap}
   .stat span{font-size:13px;color:var(--dim)}
@@ -158,10 +166,13 @@ main{max-width:1100px;margin:0 auto;padding:10px max(4vw,16px) 28px;display:grid
   .msg{margin:0;padding:12px 14px;border-radius:12px;background:#2a1513;border:1px solid #5a2620;color:#ffd9d4;font-size:15px}
   .cams{border-top:1px solid var(--line);padding-top:14px}
   .cams h2{font-size:17px;font-weight:600;margin:0 0 10px}
-  .opts{display:flex;flex-wrap:wrap;gap:12px 22px}
+  .opts{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px 10px}
   .opt{display:grid;gap:6px;justify-items:start}
+  .opt:last-child{justify-items:end}
   .olbl{font-size:14px;color:var(--dim)}
-  .opts .seg button{min-width:0;padding:0 15px;font-size:15px}
+  .opts .seg button{min-width:0;padding:0 12px;font-size:15px}
+  @media (max-width:380px){.opts .seg button{padding:0 9px}}
+  @media (max-width:340px){.opts{gap:12px 6px}.opts .seg button{padding:0 7px;font-size:14px}}
   .note.otip{margin:8px 0 20px}
   .info{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:14px;min-height:52px;padding:0 18px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);text-decoration:none;font-weight:600}
   .info span:last-child{font-size:24px;color:var(--dim)}
@@ -176,12 +187,19 @@ main{max-width:1100px;margin:0 auto;padding:10px max(4vw,16px) 28px;display:grid
   .note a{color:var(--ink)}
   </style>
   <div class="side">
-    <section class="stats" aria-label="Trip">
-      <div class="stat"><span data-t="top">Top speed</span><b class="num" id="max">0</b></div>
-      <div class="stat"><span data-t="avg">Average</span><b class="num" id="avg">0</b></div>
-      <div class="stat"><span data-t="dist">Distance</span><b class="num" id="dist">0.00</b></div>
-      <div class="stat"><span data-t="time">Trip time</span><b class="num" id="time">0:00</b></div>
-    </section>
+    <details class="trip" id="trip" open>
+      <summary>
+        <span data-t="trip">Trip details</span>
+        <span class="tsum num" id="tsum"></span>
+        <svg class="chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 7.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </summary>
+      <div class="stats">
+        <div class="stat"><span data-t="top">Top speed</span><b class="num" id="max">0</b></div>
+        <div class="stat"><span data-t="avg">Average</span><b class="num" id="avg">0</b></div>
+        <div class="stat"><span data-t="dist">Distance</span><b class="num" id="dist">0.00</b></div>
+        <div class="stat"><span data-t="time">Trip time</span><b class="num" id="time">0:00</b></div>
+      </div>
+    </details>
     <p class="msg" id="msg" role="alert" hidden></p>
     <section class="ctl">
       <button id="go">Start</button>
@@ -308,7 +326,7 @@ const L10N={
   en:{title:'Speedometer',doc:'GPS Speedometer',units:'Speed units',langaria:'Language',zone:'Average speed zone',youravg:'Your average',
     press:'Press Start to begin',top:'Top speed',avg:'Average',dist:'Distance',time:'Trip time',start:'Start',stop:'Stop',reset:'Reset',
     alerts_h:'Speed camera alerts',c_alerts:'Alerts',c_beep:'Beep',c_voice:'Voice',
-    c_mobile:'Mobile van sites',infolink:'Information, camera data and terms',night_h:'Night mode',n_auto:'Auto',n_on:'On',n_off:'Off',lang_h:'Language',
+    c_mobile:'Mobile van sites',infolink:'Information, camera data and terms',trip:'Trip details',night_h:'Night mode',n_auto:'Auto',n_on:'On',n_off:'Off',lang_h:'Language',
     night_tip:'Auto switches to night mode at sunset and back at sunrise where you are.',d_title:'Before you drive',
     d_body:"GPS Speedometer is a free app. Camera locations and speed limits come from public and volunteer sources and may be incomplete, out of date or wrong. Your speed is an estimate from your phone's GPS.",
     d_body2:"We accept no liability for the accuracy of this information, or for any fine, penalty, accident or loss. Always follow the road signs and the law, and don't use your phone while driving.",
@@ -326,7 +344,7 @@ const L10N={
   it:{title:'Tachimetro',doc:'Tachimetro GPS',units:'Unità di velocità',langaria:'Lingua',zone:'Zona a velocità media',youravg:'La tua media',
     press:'Premi Avvia per iniziare',top:'Velocità max',avg:'Media',dist:'Distanza',time:'Tempo di viaggio',start:'Avvia',stop:'Ferma',reset:'Azzera',
     alerts_h:'Avvisi autovelox',c_alerts:'Avvisi',c_beep:'Bip',c_voice:'Voce',
-    c_mobile:'Postazioni mobili',infolink:'Informazioni, dati autovelox e termini',night_h:'Modalità notte',n_auto:'Auto',n_on:'Attiva',n_off:'Disattiva',lang_h:'Lingua',
+    c_mobile:'Postazioni mobili',infolink:'Informazioni, dati autovelox e termini',trip:'Dettagli viaggio',night_h:'Modalità notte',n_auto:'Auto',n_on:'Sì',n_off:'No',lang_h:'Lingua',
     night_tip:"In Auto la modalità notte si attiva al tramonto e si spegne all'alba, in base a dove ti trovi.",d_title:'Prima di partire',
     d_body:"Tachimetro GPS è un'app gratuita. Le posizioni degli autovelox e i limiti di velocità provengono da fonti pubbliche e da volontari e possono essere incompleti, non aggiornati o errati. La velocità è una stima del GPS del telefono.",
     d_body2:"Non ci assumiamo alcuna responsabilità per l'accuratezza di queste informazioni né per multe, sanzioni, incidenti o danni. Rispetta sempre la segnaletica e il Codice della Strada e non usare il telefono mentre guidi.",
@@ -411,7 +429,9 @@ function render(){
   const dd=dist/u.d;
   $('dist').innerHTML=dd.toFixed(dd<100?2:1)+`<small>${u.dl}</small>`;
   $('time').textContent=fmt(tripMs());
+  tripSum();
 }
+function tripSum(){const u=UNITS[unit],dd=dist/u.d;$('tsum').textContent=`${dd.toFixed(dd<100?2:1)} ${u.dl} · ${fmt(tripMs())}`}
 
 function setStatus(acc,txt){
   const dot=$('dot'),s=$('stxt');
@@ -560,7 +580,7 @@ function run(on){
   d.textContent=on&&mode==='demo'?T('demostop'):T('demo');
 }
 function loop(){
-  $('time').textContent=fmt(tripMs());
+  $('time').textContent=fmt(tripMs());tripSum();
   if(mode==='gps'&&lastFix&&performance.now()-lastFix>6000){setStatus(null,T('lost'));$('dot').className='dot bad'}
 }
 function resetNav(){last=null;lastFix=0;heading=null;headFrom=null;recent.clear();zoneOn=null;clearAlert();$('zone').hidden=true}
@@ -681,7 +701,10 @@ requestAnimationFrame(()=>{try{$('d-ok').focus({preventScroll:true})}catch(e){}}
 syncChips();
 if(!store.get('spd-unit')&&lang==='it')unit='kmh'; // first visit in Italian: km/h
 setUnit(unit);
-try{localStorage.removeItem('spd-hud')}catch(e){} // setting left over from the removed HUD mode
+try{localStorage.removeItem('spd-hud')}catch(e){}
+// Trip details open or folded, as last left
+if(store.get('spd-trip')==='0')$('trip').open=false;
+$('trip').addEventListener('toggle',()=>store.set('spd-trip',$('trip').open?'1':'0')); // setting left over from the removed HUD mode
 updateNight();
 applyLang();
 }
