@@ -459,6 +459,7 @@ function say(t){
 const sayLim=c=>{const l=c[6];return l==null?'':l==='NSL'?T('sayNsl'):c[1]==='IT'?T('sayKmh')(l):T('sayMph')(l)};
 
 // ---- camera alerts ----
+const aheadAngle=d=>d>=300?50:d<=100?80:50+(300-d)/200*30;
 function findAhead(lat,lon,v){
   let best=null;
   for(let i=0;i<ALL.length;i++){
@@ -468,7 +469,10 @@ function findAhead(lat,lon,v){
     if(Math.abs(c[3]-lat)>.05||Math.abs(c[4]-lon)>.09)continue;
     const d=hav(lat,lon,c[3],c[4]);
     if(d>5000)continue;
-    if(heading!=null&&v>3&&d>60){const diff=Math.abs(((bear(lat,lon,c[3],c[4])-heading+540)%360)-180);if(diff>50)continue}
+    // Only cameras ahead. The allowed angle widens as the camera gets closer (50° beyond 300 m, 80° within 100 m),
+    // so cameras on bends or set back from the road are still caught well over 100 m before. A camera already on screen stays
+    // until it is level with you (85°), so it doesn't flicker off at junctions; once passed it drops out at once.
+    if(heading!=null&&v>3){const diff=Math.abs(((bear(lat,lon,c[3],c[4])-heading+540)%360)-180);if(diff>(active&&active.i===i?85:aheadAngle(d)))continue}
     if(!best||d<best.d)best={i,c,d};
   }
   return best;
@@ -603,18 +607,22 @@ function stop(quiet){
   if(!quiet)setStatus(null,T('stopped'));
 }
 
-// Simulated drive west along Great Western Road, Glasgow, past the fixed camera near Knightscliffe Avenue (30 mph)
+// Simulated drive west along Great Western Road, Glasgow, towards the fixed camera near Knightscliffe Avenue (30 mph).
+// Short on purpose: the alert appears after about 3 seconds at 35 mph (shown in red, over the limit), the car eases to
+// about 28 mph so the alert turns normal, passes the camera, and the run starts again about 40 seconds later.
 function startDemo(){
   hideMsg();unlockAudio();toTop();stop(true);mode='demo';resetNav();run(true);setStatus();
   const cam=CAMS.find(c=>c[0].includes('Knightscliffe'))||[0,0,0,55.893512,-4.3337215],k=Math.cos(cam[3]*RAD)*111320;
   const ux=-.9083,uy=.4185,hd=(Math.atan2(ux,uy)/RAD+360)%360;
-  const speedAt=s=>s<-1300?12:s<-700?12+(s+1300)/600*3.6:s<-350?15.6:s<-80?15.6-(s+350)/270*2.6:13;
-  let s=-1500;
-  demoT=setInterval(()=>{
+  const START=-520,END=40;
+  const speedAt=s=>s<-420?15.6:s<-180?15.6-(s+420)/240*3:12.6;
+  let s=START;
+  const step=()=>{
     const v=speedAt(s)+Math.sin(s/37)*.25;s+=v;
-    if(s>700){s=-1500;resetNav()}
+    if(s>END){s=START;resetNav()}
     onPos({coords:{latitude:cam[3]+s*uy/110540,longitude:cam[4]+s*ux/k,speed:v,accuracy:5,heading:hd},timestamp:Date.now()});
-  },1000);
+  };
+  step();demoT=setInterval(step,1000);
 }
 
 function setUnit(x){

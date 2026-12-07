@@ -8,7 +8,8 @@ Open it from an https:// address in Safari or Chrome, allow location access, and
 
 - All 338 active camera locations published by Police Scotland Safety Cameras (https://safetycameras.gov.scot/cameras/safety-camera-locations/), from the site's own map data: 66 fixed, 265 mobile van sites, 7 red light / red light + speed. North, East and West units. Downloaded 5 December 2026.
 - 15 dormant sites (from the official dormant list) are included but stay silent unless "Dormant sites" is switched on.
-- Alerts fire for cameras ahead of you (by direction of travel), 350 m to 1 km out depending on speed, with a beep and an optional spoken warning. The banner turns red if you are over the limit.
+- Alerts fire for cameras ahead of you (by direction of travel), 350 m to 1 km out depending on speed, with a beep and an optional spoken warning. The banner turns red if you are over the limit. A camera counts as ahead within 50° of your direction beyond 300 m, widening to 80° within 100 m, so cameras on bends or set back from the road are still caught early; the alert clears as you draw level with the camera.
+- "Try a simulated drive" shows an alert after about 3 seconds (over the limit, then back under it) and repeats every 40 seconds or so.
 - Average speed zones use the official start and end points. On the A9, A77, A90 and A82/A85 the route between them is approximate; the short urban zones only trigger when you drive along them, not across them.
 - Mobile sites are places vans use, not live van positions. Temporary roadworks cameras aren't included. Always follow the road signs.
 
