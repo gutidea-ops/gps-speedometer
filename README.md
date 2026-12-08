@@ -31,6 +31,10 @@ Italian cameras come from OpenStreetMap (`data/cameras-it.json`): autovelox, Tut
 
 The English / Italiano switch changes the interface and the spoken warnings. Alerts work for the UK and Italy whichever language you pick, and units stay as you set them at the top (the first visit in Italian starts in km/h).
 
+## Install on a phone
+
+The site is an installable web app (`manifest.webmanifest`, icons in `icons/`). On Android, open it in Chrome and choose "Install app" (or "Add to home screen") from the ⋮ menu; on iPhone, Safari → Share → "Add to Home Screen". It then opens full-screen from its own icon and updates itself whenever the site changes.
+
 ## Night mode
 
 Night mode (Auto / On / Off, under the camera settings) turns the background black and dims the text to a warm tone, so the screen doesn't dazzle at night. Big bright fills go: the Start button and the pop-up button become outlined, and the speed limit sign is dimmed. The speeding alert becomes a deep red pulse with a bright red border instead of a full red flash.

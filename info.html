@@ -10,6 +10,10 @@ try{var m=localStorage.getItem('spd-night'),s=sessionStorage.getItem('spd-night-
 if(m==='on'||(m!=='off'&&s==='1')){document.documentElement.classList.add('night');document.querySelector('meta[name=theme-color]').content='#000000'}}catch(e){}
 </script>
 <title>Information and terms · GPS Speedometer</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
