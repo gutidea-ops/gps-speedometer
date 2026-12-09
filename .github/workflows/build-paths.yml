@@ -1,0 +1,55 @@
+name: Build road shapes for camera alerts
+
+# Fetches, from OpenStreetMap, the road leading up to each camera (in each direction traffic can
+# come from), so the app can measure distance along the road, bends included, and ignore cameras
+# on other roads. Each run works for up to ~42 minutes and carries on where it left off next time:
+# the first full pass over ~9,900 cameras takes a few runs, after that only new cameras are fetched
+# and old shapes are refreshed a few at a time. Render redeploys on each commit.
+on:
+  schedule:
+    - cron: "41 2 * * *"   # daily 02:41 UTC
+  workflow_run:
+    workflows: ["Refresh camera data"]   # straight after the weekly camera refresh, for new cameras
+    types: [completed]
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/build_paths.py"
+      - ".github/workflows/build-paths.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh-cameras        # never at the same time as the camera refresh
+  cancel-in-progress: false
+
+jobs:
+  paths:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build road shapes (stops within its time budget)
+        id: paths
+        timeout-minutes: 50
+        env:
+          PYTHONUNBUFFERED: "1"
+          PATHS_BUDGET_MIN: "42"
+        run: python3 scripts/build_paths.py
+
+      - name: Commit changes
+        run: |
+          if [ -z "$(git status --porcelain data/)" ]; then
+            echo "Nothing to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/paths-*.json
+          git commit -m "Update road shapes for camera alerts"
+          # The camera refresh or someone else may have pushed meanwhile: go on top of theirs
+          git pull --rebase origin main
+          git push
