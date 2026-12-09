@@ -115,10 +115,10 @@ html.night .home{background:#1c1913;color:var(--ink);border:1px solid #5d5546}
     <h2 id="en-how">How the alerts work</h2>
     <ul>
       <li>Press <b>Start</b> and the app reads your phone's GPS to show your speed. The screen stays on while it runs.</li>
-      <li>It only warns you about cameras ahead, roughly in the direction you're travelling. Cameras behind you or off to the side are ignored.</li>
-      <li>The faster you go, the earlier the warning: about 30 seconds ahead, between 350 metres and 1 kilometre.</li>
+      <li>It only warns you about cameras on the road you're on, in your direction of travel. Where the shape of the road is known (from OpenStreetMap), the distance is measured along the road, bends included, and cameras on nearby roads are ignored. Elsewhere it warns about cameras roughly ahead of you.</li>
+      <li>Like the main navigation apps, it warns 500 m before cameras where the limit is 30 mph or 50 km/h or lower, 750 m where it's 40 to 60 mph or 70 to 90 km/h, and 1.5 km on faster roads. If you're driving faster than that, the warning comes earlier, and never less than 15 seconds ahead.</li>
       <li>The alert shows the type of camera, how far away it is and the speed limit there. It turns red if you're over the limit. You can add a beep and a spoken warning.</li>
-      <li>Each camera warns you once, and won't repeat for 3 minutes.</li>
+      <li>The alert stays on until you pass the camera. Each camera warns you once, and won't repeat for 3 minutes.</li>
       <li>Limits are shown in the road's own units, mph in the UK and km/h in Italy, with a conversion if your speedometer is set to the other unit.</li>
       <li>On Scotland's average speed routes, such as the A9, a banner shows the route and your average speed since you joined it.</li>
       <li>Mobile camera sites can be switched off, because a van or officer is only there some of the time. Dormant sites in Scotland, which are in place but not currently used, are off unless you turn them on.</li>
@@ -217,7 +217,7 @@ html.night .home{background:#1c1913;color:var(--ink);border:1px solid #5d5546}
     <h2 id="en-credits">Credits and licences</h2>
     <ul>
       <li>Scotland: camera sites published by the Safety Camera Programme Scotland (Police Scotland) at <a href="https://www.safetycameras.gov.scot/">safetycameras.gov.scot</a>.</li>
-      <li>Camera locations and road speed limits from OpenStreetMap, © OpenStreetMap contributors, available under the <a href="https://www.openstreetmap.org/copyright">Open Database Licence (ODbL)</a>.</li>
+      <li>Camera locations, road speed limits and road shapes from OpenStreetMap, © OpenStreetMap contributors, available under the <a href="https://www.openstreetmap.org/copyright">Open Database Licence (ODbL)</a>.</li>
       <li>Safety camera sites from Surrey County Council and Leeds City Council open data.</li>
       <li>Transport for London's published list of safety camera sites (2019).</li>
       <li>Barlow typeface by Jeremy Tribby, under the SIL Open Font License.</li>
@@ -252,10 +252,10 @@ html.night .home{background:#1c1913;color:var(--ink);border:1px solid #5d5546}
     <h2 id="it-how">Come funzionano gli avvisi</h2>
     <ul>
       <li>Premi <b>Avvia</b> e l'app legge il GPS del telefono per mostrarti la velocità. Lo schermo resta acceso finché è in funzione.</li>
-      <li>Ti avvisa solo degli autovelox davanti a te, più o meno nella direzione in cui stai andando. Quelli alle tue spalle o di lato vengono ignorati.</li>
-      <li>Più vai veloce, prima arriva l'avviso: circa 30 secondi prima, tra 350 metri e 1 chilometro.</li>
+      <li>Ti avvisa solo degli autovelox sulla strada che stai percorrendo, nella tua direzione di marcia. Dove la forma della strada è nota (da OpenStreetMap), la distanza è misurata lungo la strada, curve comprese, e gli autovelox sulle strade vicine vengono ignorati. Altrove ti avvisa di quelli più o meno davanti a te.</li>
+      <li>Come le principali app di navigazione, ti avvisa 500 m prima degli autovelox dove il limite è di 50 km/h o 30 mph o meno, 750 m dove è tra 70 e 90 km/h o tra 40 e 60 mph, e 1,5 km sulle strade più veloci. Se vai più veloce, l'avviso arriva prima, e mai meno di 15 secondi prima.</li>
       <li>L'avviso mostra il tipo di autovelox, la distanza e il limite di velocità in quel punto. Diventa rosso se sei oltre il limite. Puoi aggiungere un segnale acustico e un avviso vocale.</li>
-      <li>Ogni autovelox ti avvisa una sola volta e non si ripete per 3 minuti.</li>
+      <li>L'avviso resta acceso finché non superi l'autovelox. Ogni autovelox ti avvisa una sola volta e non si ripete per 3 minuti.</li>
       <li>I limiti sono mostrati nell'unità della strada, km/h in Italia e mph nel Regno Unito, con la conversione se il tachimetro usa l'altra unità.</li>
       <li>Sulle tratte a velocità media della Scozia, come la A9, un banner mostra la tratta e la tua velocità media da quando l'hai imboccata.</li>
       <li>Le postazioni mobili si possono disattivare, perché la pattuglia o il furgone c'è solo a volte. Le postazioni dormienti in Scozia, installate ma al momento non in uso, restano disattivate se non le attivi tu.</li>
@@ -354,7 +354,7 @@ html.night .home{background:#1c1913;color:var(--ink);border:1px solid #5d5546}
     <h2 id="it-credits">Crediti e licenze</h2>
     <ul>
       <li>Scozia: postazioni pubblicate dal Safety Camera Programme Scotland (Police Scotland) su <a href="https://www.safetycameras.gov.scot/">safetycameras.gov.scot</a>.</li>
-      <li>Posizioni degli autovelox e limiti di velocità delle strade da OpenStreetMap, © contributori di OpenStreetMap, disponibili con licenza <a href="https://www.openstreetmap.org/copyright">Open Database License (ODbL)</a>.</li>
+      <li>Posizioni degli autovelox, limiti di velocità e forma delle strade da OpenStreetMap, © contributori di OpenStreetMap, disponibili con licenza <a href="https://www.openstreetmap.org/copyright">Open Database License (ODbL)</a>.</li>
       <li>Postazioni autovelox dai dati aperti di Surrey County Council e Leeds City Council.</li>
       <li>Elenco delle postazioni autovelox pubblicato da Transport for London (2019).</li>
       <li>Carattere Barlow di Jeremy Tribby, con licenza SIL Open Font License.</li>

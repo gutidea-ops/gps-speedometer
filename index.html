@@ -465,21 +465,94 @@ function say(t){
 const sayLim=c=>{const l=c[6];return l==null?'':l==='NSL'?T('sayNsl'):c[1]==='IT'?T('sayKmh')(l):T('sayMph')(l)};
 
 // ---- camera alerts ----
+// ---- Road shapes (data/paths-*.json, built from OpenStreetMap): the road leading up to each camera ----
+// Keyed by the camera's coordinates to 5 decimals; each polyline runs from its far end to the camera, one per way in.
+const PATHS=new Map(),PCACHE=new Map();
+const pkey=c=>`${(+c[3]).toFixed(5)},${(+c[4]).toFixed(5)}`;
+function decodePoly(s){
+  const pts=[];let i=0,lat=0,lon=0;
+  while(i<s.length){
+    const v=[];
+    for(let n=0;n<2;n++){let sh=0,r=0,b;do{b=s.charCodeAt(i++)-63;r|=(b&31)<<sh;sh+=5}while(b>=32);v.push(r&1?~(r>>1):r>>1)}
+    lat+=v[0];lon+=v[1];pts.push([lat/1e5,lon/1e5]);
+  }
+  return pts;
+}
+function pathsFor(c){
+  const k=pkey(c);
+  if(PCACHE.has(k))return PCACHE.get(k);
+  const raw=PATHS.get(k);let out=null;
+  if(raw)out=raw.map(s=>{
+    const p=decodePoly(s),cum=[0];
+    for(let i=1;i<p.length;i++)cum.push(cum[i-1]+hav(p[i-1][0],p[i-1][1],p[i][0],p[i][1]));
+    const la=p.map(q=>q[0]),lo=p.map(q=>q[1]);
+    const e=p[p.length-1];
+    return {p,cum,len:cum[cum.length-1],reach:hav(p[0][0],p[0][1],e[0],e[1]),box:[Math.min(...la),Math.max(...la),Math.min(...lo),Math.max(...lo)]};
+  }).filter(x=>x.p.length>1&&x.len>0);
+  PCACHE.set(k,out&&out.length?out:null);
+  return PCACHE.get(k);
+}
+// Where the car is on one way in to a camera: metres left to the camera along the road; -1 if on that road but
+// heading the other way; null if not on it (too far off it, before its start, or already past the camera).
+function onPath(P,lat,lon,v,tol,htol){
+  const m=.0007;
+  if(lat<P.box[0]-m||lat>P.box[1]+m||lon<P.box[2]-m*1.8||lon>P.box[3]+m*1.8)return null;
+  const k=Math.cos(lat*RAD)*111320,y=110540;let best=null;
+  for(let i=1;i<P.p.length;i++){
+    const a=P.p[i-1],b=P.p[i];
+    const ax=(a[1]-lon)*k,ay=(a[0]-lat)*y,dx=(b[1]-a[1])*k,dy=(b[0]-a[0])*y,l2=dx*dx+dy*dy;
+    const tr=l2?-(ax*dx+ay*dy)/l2:0,t=Math.max(0,Math.min(1,tr)),d=Math.hypot(ax+t*dx,ay+t*dy);
+    if(!best||d<best.d)best={d,i,t,tr,seg:Math.sqrt(l2),dx,dy};
+  }
+  if(!best||best.d>tol)return null;
+  if(best.i===P.p.length-1&&best.tr>1&&(best.tr-1)*best.seg>4)return null;   // past the camera
+  if(best.i===1&&best.tr<0&&-best.tr*best.seg>tol)return null;               // not yet on this stretch
+  if(heading!=null&&v>3){const sb=(Math.atan2(best.dx,best.dy)/RAD+360)%360;if(Math.abs(((sb-heading+540)%360)-180)>htol)return -1}
+  return Math.max(0,P.len-(P.cum[best.i-1]+best.t*best.seg));
+}
+// Camera limit in km/h (UK and Scotland limits are mph; "NSL" is the 60 mph national limit)
+const limKmh=c=>typeof c[6]==='number'?(c[1]==='IT'?c[6]:c[6]*1.609344):c[6]==='NSL'?96:null;
+// When to warn, as the main navigation apps do (HERE: 500 m urban, 750 m rural, 1.5 km highway, by speed limit;
+// TomTom: 15 seconds ahead): the larger of the distance for the camera's limit, for your own speed, and 15 s at your speed.
+function warnDist(c,v){
+  const prof=k=>k==null||k<60?500:k<100?750:1500;
+  return Math.max(prof(limKmh(c)),prof(v*3.6),v*15);
+}
 const aheadAngle=d=>d>=300?50:d<=100?80:50+(300-d)/200*30;
+let demoRoute=null;
 function findAhead(lat,lon,v){
-  let best=null;
+  let best=null;const tol=28+Math.min(lastAcc||10,30)*.5;
   for(let i=0;i<ALL.length;i++){
     const c=ALL[i];
     if(c[7]&&!prefs.dormant)continue;
     if(c[5]==='M'&&!prefs.mobile)continue;
-    if(Math.abs(c[3]-lat)>.05||Math.abs(c[4]-lon)>.09)continue;
+    if(Math.abs(c[3]-lat)>.03||Math.abs(c[4]-lon)>.05)continue;
     const d=hav(lat,lon,c[3],c[4]);
-    if(d>5000)continue;
-    // Only cameras ahead. The allowed angle widens as the camera gets closer (50° beyond 300 m, 80° within 100 m),
-    // so cameras on bends or set back from the road are still caught well over 100 m before. A camera already on screen stays
-    // until it is level with you (85°), so it doesn't flicker off at junctions; once passed it drops out at once.
-    if(heading!=null&&v>3){const diff=Math.abs(((bear(lat,lon,c[3],c[4])-heading+540)%360)-180);if(diff>(active&&active.i===i?85:aheadAngle(d)))continue}
-    if(!best||d<best.d)best={i,c,d};
+    if(d>2500)continue;
+    const keep=active&&active.i===i,P=(mode==='demo'&&!demoRoute)?null:pathsFor(c);
+    let dd=null;
+    if(P){
+      // Road shape known: only cameras on the road you're on, in your direction, measured along the road (bends included).
+      let wrong=false,reach=0;
+      for(const p of P){
+        reach=Math.max(reach,p.reach);
+        const r=onPath(p,lat,lon,v,keep?tol+15:tol,keep?70:50);
+        if(r===-1)wrong=true;else if(r!=null&&(dd==null||r<dd))dd=r;
+      }
+      if(dd==null){
+        // Not on any of its ways in. Further from the camera (in a straight line) than where the road we know starts:
+        // fall back to "roughly ahead"; closer than that, you're on another road, so no warning.
+        if(wrong||d<reach-40)continue;
+        if(heading!=null&&v>3&&Math.abs(((bear(lat,lon,c[3],c[4])-heading+540)%360)-180)>50)continue;
+        dd=d;
+      }
+    }else{
+      // No road shape (yet): cameras roughly ahead. The allowed angle widens as the camera gets closer (50° beyond 300 m,
+      // 80° within 100 m) so cameras on bends are still caught; one already on screen stays until level with you (85°).
+      if(heading!=null&&v>3){const diff=Math.abs(((bear(lat,lon,c[3],c[4])-heading+540)%360)-180);if(diff>(keep?85:aheadAngle(d)))continue}
+      dd=d;
+    }
+    if(!best||dd<best.d)best={i,c,d:dd};
   }
   return best;
 }
@@ -506,7 +579,7 @@ function camCheck(lat,lon,v){
   if(!prefs.alerts){clearAlert();$('zone').hidden=true;zoneOn=null;return}
   const now=performance.now();
   for(const [k,t] of recent)if(now-t>180000)recent.delete(k);
-  const b=findAhead(lat,lon,v),R=Math.min(1000,Math.max(350,v*30));
+  const b=findAhead(lat,lon,v),R=b?warnDist(b.c,v):0;
   if(b&&(b.d<=R||(active&&active.i===b.i&&b.d<=R+150))){
     const c=b.c,isNew=!active||active.i!==b.i;
     active={i:b.i,c};
@@ -621,12 +694,27 @@ function startDemo(){
   const cam=CAMS.find(c=>c[0].includes('Knightscliffe'))||[0,0,0,55.893512,-4.3337215],k=Math.cos(cam[3]*RAD)*111320;
   const ux=-.9083,uy=.4185,hd=(Math.atan2(ux,uy)/RAD+360)%360;
   const START=-520,END=40;
+  // Follow the real road into the camera (the westbound way in) when its shape is known; otherwise a straight line.
+  const P=pathsFor(cam);
+  const ways=(P||[]).filter(p=>p.len>=-START+20).map(p=>{const a=p.p[p.p.length-2],b=p.p[p.p.length-1];return {p,diff:Math.abs(((bear(a[0],a[1],b[0],b[1])-hd+540)%360)-180)}}).sort((x,y)=>x.diff-y.diff);
+  demoRoute=ways.length&&ways[0].diff<60?ways[0].p:null;
+  const posAt=s=>{
+    if(demoRoute){
+      const r=demoRoute,a=r.len+Math.min(s,0);let i=1;while(i<r.p.length-1&&r.cum[i]<a)i++;
+      const p0=r.p[i-1],p1=r.p[i],f=Math.max(0,Math.min(1,(a-r.cum[i-1])/((r.cum[i]-r.cum[i-1])||1))),h=bear(p0[0],p0[1],p1[0],p1[1]);
+      let la=p0[0]+(p1[0]-p0[0])*f,lo=p0[1]+(p1[1]-p0[1])*f;
+      if(s>0){const kk=Math.cos(la*RAD)*111320;la+=s*Math.cos(h*RAD)/110540;lo+=s*Math.sin(h*RAD)/kk}
+      return [la,lo,h];
+    }
+    return [cam[3]+s*uy/110540,cam[4]+s*ux/k,hd];
+  };
   const speedAt=s=>s<-420?15.6:s<-180?15.6-(s+420)/240*3:12.6;
   let s=START;
   const step=()=>{
     const v=speedAt(s)+Math.sin(s/37)*.25;s+=v;
     if(s>END){s=START;resetNav()}
-    onPos({coords:{latitude:cam[3]+s*uy/110540,longitude:cam[4]+s*ux/k,speed:v,accuracy:5,heading:hd},timestamp:Date.now()});
+    const [la,lo,h]=posAt(s);
+    onPos({coords:{latitude:la,longitude:lo,speed:v,accuracy:5,heading:h},timestamp:Date.now()});
   };
   step();demoT=setInterval(step,1000);
 }
@@ -710,6 +798,13 @@ requestAnimationFrame(()=>{try{$('d-ok').focus({preventScroll:true})}catch(e){}}
     EXTRA=[].concat(SETS.uk?SETS.uk.cams:[],SETS.it?SETS.it.cams:[]);
     ALL=CAMS.concat(EXTRA);recent.clear();active=null;
     if(last)camCheck(last.lat,last.lon,disp);
+  }).catch(()=>{});
+});
+['sc','uk','it'].forEach(r=>{
+  fetch(`data/paths-${r}.json`).then(x=>x.ok?x.json():null).then(j=>{
+    if(!j||!j.paths)return;
+    for(const [k,v] of Object.entries(j.paths))if(v&&Array.isArray(v.p))PATHS.set(k,v.p);
+    PCACHE.clear();
   }).catch(()=>{});
 });
 syncChips();

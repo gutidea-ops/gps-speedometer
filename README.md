@@ -8,7 +8,8 @@ Open it from an https:// address in Safari or Chrome, allow location access, and
 
 - All 338 active camera locations published by Police Scotland Safety Cameras (https://safetycameras.gov.scot/cameras/safety-camera-locations/), from the site's own map data: 66 fixed, 265 mobile van sites, 7 red light / red light + speed. North, East and West units. Downloaded 5 December 2026.
 - 15 dormant sites (from the official dormant list) are included but stay silent unless "Dormant sites" is switched on.
-- Alerts fire for cameras ahead of you (by direction of travel), 350 m to 1 km out depending on speed, with a beep and an optional spoken warning. The banner turns red if you are over the limit. A camera counts as ahead within 50° of your direction beyond 300 m, widening to 80° within 100 m, so cameras on bends or set back from the road are still caught early; the alert clears as you draw level with the camera.
+- Alerts follow the main navigation apps: 500 m before cameras where the limit is under 60 km/h (30 mph or 50 km/h), 750 m up to 99 km/h (40-60 mph, 70-90 km/h) and 1.5 km above (HERE's defaults), or earlier if you're faster, never under 15 seconds ahead (TomTom's default). Beep and optional voice; the banner turns red if you are over the limit and stays until you pass the camera.
+- Where the road's shape is known (`data/paths-*.json`, see below), only cameras on your road and in your direction count, and the distance is measured along the road, bends included. Elsewhere (and further out than the known stretch) a camera counts as ahead within 50° of your direction beyond 300 m, widening to 80° within 100 m.
 - "Try a simulated drive" shows an alert after about 3 seconds (over the limit, then back under it) and repeats every 40 seconds or so.
 - Average speed zones use the official start and end points. On the A9, A77, A90 and A82/A85 the route between them is approximate; the short urban zones only trigger when you drive along them, not across them.
 - Mobile sites are places vans use, not live van positions. Temporary roadworks cameras aren't included. Always follow the road signs.
@@ -34,6 +35,12 @@ The English / Italiano switch changes the interface and the spoken warnings. Ale
 ## Install on a phone
 
 The site is an installable web app (`manifest.webmanifest`, icons in `icons/`). On Android, open it in Chrome and choose "Install app" (or "Add to home screen") from the ⋮ menu; on iPhone, Safari → Share → "Add to Home Screen". It then opens full-screen from its own icon and updates itself whenever the site changes.
+
+## Road shapes for alerts
+
+`scripts/build_paths.py` (workflow "Build road shapes for camera alerts", daily at 02:41 UTC and after each camera refresh) fetches, from OpenStreetMap, the road leading up to each camera and follows it back against the traffic: 650 m where the limit is under 60 km/h, 900 m up to 99 km/h, 1,700 m above (750 m if unknown), in each direction traffic can come from. At junctions it keeps to the same road (same way, ref or name) or the straightest way on, and within 250 m of the camera it also follows side roads joining at any angle (up to 4 ways in per direction). Where OpenStreetMap clearly says which traffic a camera checks (`direction=forward/backward` on a camera node in the road, or an enforcement relation's `from` point), only that way in is kept; otherwise all are kept, so no warning is lost.
+
+Output: `data/paths-sc.json`, `data/paths-uk.json`, `data/paths-it.json`, keyed by the camera's coordinates to 5 decimals, polylines in Google's encoding. Each run works for up to 42 minutes and carries on next time; after the first full pass only new cameras are fetched, and shapes older than 180 days (or built with older rules) are rebuilt a few at a time.
 
 ## Night mode
 
