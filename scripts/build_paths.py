@@ -44,6 +44,8 @@ SOURCES = [("sc", "cameras.json", "mph"), ("uk", "cameras-uk.json", "mph"), ("it
 REFRESH_DAYS = 180       # shapes older than this are rebuilt, a few at a time
 RETRY_NONE_DAYS = 30     # cameras with no road found are tried again after this
 MIN_PATH_M = 60          # shorter approaches are not worth keeping
+SIDE_ROADS_M = 250       # side roads joining this close to a camera get their own approach
+ALGO = 2                 # bump when the shape rules change: older shapes are rebuilt first
 SNAP_M = 35              # how far from a camera its road may be
 TODAY = datetime.date.today().isoformat()
 
@@ -248,12 +250,14 @@ def same_road(t1, t2):
     return False
 
 
-def walk_upstream(net, start, downstream, point, wid, length_m, max_paths=3):
+def walk_upstream(net, start, downstream, point, wid, length_m, max_paths=4):
     """Follow the road back from `start` (traffic flows start -> downstream -> camera).
 
     Returns up to `max_paths` (points from the far end to the camera, length) pairs: where
     traffic can reach the camera along more than one road (the same road round a corner and a
-    road straight ahead, say), each one is followed as its own branch."""
+    road straight ahead, say), each one is followed as its own branch. Within SIDE_ROADS_M of the
+    camera, side roads joining at any angle are followed too, so drivers turning in close to a
+    camera are still warned in good time."""
     def step_to(pts, length, cur, nxt):
         seg = dist(net.coord[cur], net.coord[nxt])
         if length + seg >= length_m:
@@ -278,7 +282,7 @@ def walk_upstream(net, start, downstream, point, wid, length_m, max_paths=3):
                 defl = angle_diff(bearing(net.coord[other], net.coord[cur]), travel)
                 same_way = w2 == cur_way
                 road = same_way or same_road(net.ways[cur_way]["tags"], net.ways[w2]["tags"])
-                if (road and defl <= 110) or defl <= 45:
+                if (road and defl <= 110) or defl <= 45 or (length < SIDE_ROADS_M and defl <= 120):
                     cands.append((defl + (0 if same_way else 10 if road else 30), other, w2, road, defl))
             if not cands:
                 break
@@ -287,10 +291,12 @@ def walk_upstream(net, start, downstream, point, wid, length_m, max_paths=3):
             for _, other, w2, road, defl in cands[1:]:
                 if len(done) + len(stack) + 1 >= max_paths:
                     break
-                if road or defl <= 30:
+                if road or defl <= 30 or length < SIDE_ROADS_M:
                     npts, nlen = step_to(pts, length, cur, other)
                     stack.append((npts, nlen, other, cur, w2, seen | {other}))
-            _, nxt, w2, _, _ = cands[0]
+            _, nxt, w2, road, defl = cands[0]
+            if not road and defl > 45:      # only side roads left: they are branches, the road itself ends here
+                break
             pts, length = step_to(pts, length, cur, nxt)
             came_from, cur, cur_way = cur, nxt, w2
             seen.add(nxt)
@@ -461,10 +467,11 @@ def main(fetch=None, only=None):
         paths = {k: v for k, v in old.get("paths", {}).items() if k in cams}
         none = {k: v for k, v in old.get("none", {}).items() if k in cams}
         todo = [c for k, c in cams.items()
-                if not (k in paths and days_since(paths[k].get("t")) < REFRESH_DAYS)
+                if not (k in paths and days_since(paths[k].get("t")) < REFRESH_DAYS and paths[k].get("a") == ALGO)
                 and not (k in none and days_since(none[k]) < RETRY_NONE_DAYS)]
         # New cameras first, then the oldest shapes; grouped by area so batches stay compact.
         todo.sort(key=lambda c: (c["key"] in paths, round(c["lat"] * 4) / 4, round(c["lon"] * 4) / 4, c["lat"]))
+        # (new cameras first; then shapes from older rules or older than REFRESH_DAYS)
         batches = [todo[i:i + CHUNK] for i in range(0, len(todo), CHUNK)]
         state[region] = {"cams": cams, "paths": paths, "none": none, "path": path, "done": 0, "todo": len(todo)}
         queues.append((region, batches))
@@ -485,7 +492,7 @@ def main(fetch=None, only=None):
         for k, (encoded, known) in run_batch(batch, fetch).items():
             st["done"] += 1
             if encoded:
-                st["paths"][k] = {"t": TODAY, "p": encoded, **({"d": 1} if known else {})}
+                st["paths"][k] = {"t": TODAY, "a": ALGO, "p": encoded, **({"d": 1} if known else {})}
                 st["none"].pop(k, None)
             else:
                 st["none"][k] = TODAY
