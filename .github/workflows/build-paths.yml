@@ -30,7 +30,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
+      # Always the latest main, not the commit that queued the run: a run that waited in the queue
+      # must build on the shapes the previous run saved, or its commit would clash with them.
       - uses: actions/checkout@v4
+        with:
+          ref: main
 
       - name: Build road shapes (stops within its time budget)
         id: paths
