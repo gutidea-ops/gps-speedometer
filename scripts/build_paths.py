@@ -45,12 +45,16 @@ REFRESH_DAYS = 180       # shapes older than this are rebuilt, a few at a time
 RETRY_NONE_DAYS = 30     # cameras with no road found are tried again after this
 MIN_PATH_M = 60          # shorter approaches are not worth keeping
 SIDE_ROADS_M = 250       # side roads joining this close to a camera get their own approach
-ALGO = 2                 # bump when the shape rules change: older shapes are rebuilt first
+ALGO = 3                 # bump when the shape rules change: older shapes are rebuilt first
 SNAP_M = 35              # how far from a camera its road may be
+PARTNER_M = 50           # how far the other carriageway of a dual carriageway may be (wide central reservations)
 TODAY = datetime.date.today().isoformat()
 
-RURAL = "motorway|trunk|primary|secondary|tertiary|unclassified|road"
-ALL = RURAL + "|residential|living_street"
+MAJOR = "motorway|trunk|primary|secondary|tertiary"
+RURAL = MAJOR + "|unclassified|road"
+MINOR = "unclassified|road|residential|living_street"
+MINOR_M = 400            # in towns, minor streets are fetched only this close to the camera (keeps queries light)
+ENDPOINTS = ro.ENDPOINTS + ["https://overpass.kumi.systems/api/interpreter"]
 CLASS_RANK = {"motorway": 0, "trunk": 0, "primary": 1, "secondary": 1, "tertiary": 2,
               "unclassified": 3, "road": 3, "residential": 4, "living_street": 5}
 
@@ -152,14 +156,14 @@ def limit_kmh(limit, unit):
 
 
 def profile(kmh):
-    """(approach length in m, road classes to fetch) for a camera's limit."""
+    """(approach length in m, road classes to fetch out to that length, minor streets fetched closer in?)"""
     if kmh is None:
-        return 750, ALL
+        return 750, MAJOR, True
     if kmh < 60:
-        return 650, ALL
+        return 650, MAJOR, True
     if kmh < 100:
-        return 900, RURAL
-    return 1700, RURAL
+        return 900, RURAL, False
+    return 1700, RURAL, False
 
 
 def key_of(lat, lon):
@@ -173,9 +177,9 @@ def load_cameras(region, file, unit):
     for r in rows:
         lat, lon = float(r[3]), float(r[4])
         kmh = limit_kmh(r[6], unit)
-        length, classes = profile(kmh)
+        length, classes, minor = profile(kmh)
         cams[key_of(lat, lon)] = {"key": key_of(lat, lon), "lat": lat, "lon": lon, "kmh": kmh,
-                                  "L": length, "classes": classes, "region": region}
+                                  "L": length, "classes": classes, "minor": minor, "region": region}
     return cams
 
 
@@ -305,10 +309,13 @@ def walk_upstream(net, start, downstream, point, wid, length_m, max_paths=4):
 
 
 def snaps_for(net, cam):
-    """The road segment(s) a camera sits on: the best one, plus the other carriageway of a dual
-    carriageway (a parallel one-way road close by), since a roadside point may belong to either."""
+    """The road segment(s) a camera sits on: the best one, plus, for a camera placed beside a dual
+    carriageway (official lists give roadside points), the other carriageway within 50 m, since the
+    point may belong to either. A camera mapped as a node of a one-way carriageway is taken to
+    check that carriageway only."""
     p = (cam["lat"], cam["lon"])
-    near = net.segments_near(p, SNAP_M)
+    wide = net.segments_near(p, PARTNER_M)
+    near = [s for s in wide if s[0] <= SNAP_M]
     if not near:
         return []
 
@@ -328,12 +335,13 @@ def snaps_for(net, cam):
     best = near[0]
     out = [best]
     bw = best[1]
-    if net.ways[bw]["oneway"]:
+    on_node = min(dist(p, net.coord[n]) for n in net.ways[bw]["nodes"]) <= 1.5
+    if net.ways[bw]["oneway"] and not on_node:
         ns = net.ways[bw]["nodes"]
         b1 = bearing(net.coord[ns[best[2]]], net.coord[ns[best[2] + 1]])
-        for s in near[1:]:
+        for s in sorted(wide, key=lambda s: s[0]):
             d, wid, i, t, q = s
-            if wid == bw or not net.ways[wid]["oneway"] or d > 30 or any(o[1] == wid for o in out):
+            if wid == bw or not net.ways[wid]["oneway"] or any(o[1] == wid for o in out):
                 continue
             ns2 = net.ways[wid]["nodes"]
             diff = angle_diff(b1, bearing(net.coord[ns2[i]], net.coord[ns2[i + 1]]))
@@ -410,6 +418,7 @@ def approaches(net, cam):
 
 def batch_query(batch):
     ways = "".join(f'way(around:{c["L"] + 50},{c["lat"]:.6f},{c["lon"]:.6f})["highway"~"^({c["classes"]})(_link)?$"];'
+                   + (f'way(around:{MINOR_M},{c["lat"]:.6f},{c["lon"]:.6f})["highway"~"^({MINOR})$"];' if c["minor"] else "")
                    for c in batch)
     cams = "".join(f'node(around:15,{c["lat"]:.6f},{c["lon"]:.6f})["highway"="speed_camera"];' for c in batch)
     rels = "".join(f'rel(around:25,{c["lat"]:.6f},{c["lon"]:.6f})["type"="enforcement"];' for c in batch)
@@ -422,6 +431,38 @@ out body qt;
 .e out body qt;
 node(r.e);
 out body qt;"""
+
+
+_next = [0]
+
+
+def fetch_overpass(query):
+    """Overpass with the servers taken in turn: a server that fails is skipped straight away
+    (busy servers mostly answer 502/429 at once); only after every server has failed in a row
+    is there a pause before the next round."""
+    body = ro.urllib.parse.urlencode({"data": query}).encode()
+    last = None
+    for rnd in range(3):
+        for _ in range(len(ENDPOINTS)):
+            url = ENDPOINTS[_next[0] % len(ENDPOINTS)]
+            if ro.remaining() < 90:
+                raise RuntimeError(f"time budget used up (last error: {last})")
+            t0 = time.time()
+            try:
+                req = ro.urllib.request.Request(url, data=body, headers={"User-Agent": ro.USER_AGENT})
+                with ro.urllib.request.urlopen(req, timeout=min(240, ro.remaining() - 60)) as r:
+                    data = json.loads(r.read().decode("utf-8"))
+                if str(data.get("remark", "")).lower().startswith(("runtime error", "error")):
+                    raise RuntimeError(data["remark"])
+                return data["elements"]
+            except Exception as e:
+                last = e
+                print(f"  {url.split('/')[2]} failed after {time.time() - t0:.0f}s: {str(e)[:120]}", flush=True)
+                _next[0] += 1
+        wait = max(0, min(60 * (rnd + 1), ro.remaining() - 120))
+        print(f"  all servers failed; waiting {wait:.0f}s", flush=True)
+        time.sleep(wait)
+    raise RuntimeError(f"All Overpass servers failed: {last}")
 
 
 def run_batch(batch, fetch, depth=0):
@@ -456,7 +497,7 @@ def days_since(date):
 
 
 def main(fetch=None, only=None):
-    fetch = fetch or ro.overpass
+    fetch = fetch or fetch_overpass
     only = set(only if only is not None else sys.argv[1:])
     regions = [(r, f, u) for r, f, u in SOURCES if not only or r in only]
     state, queues = {}, []
@@ -497,8 +538,8 @@ def main(fetch=None, only=None):
             else:
                 st["none"][k] = TODAY
                 st["paths"].pop(k, None)
-        if fetch is ro.overpass:
-            time.sleep(2)
+        if fetch is fetch_overpass:
+            time.sleep(1)
 
     changed = False
     summary = {}

@@ -694,10 +694,10 @@ function startDemo(){
   const cam=CAMS.find(c=>c[0].includes('Knightscliffe'))||[0,0,0,55.893512,-4.3337215],k=Math.cos(cam[3]*RAD)*111320;
   const ux=-.9083,uy=.4185,hd=(Math.atan2(ux,uy)/RAD+360)%360;
   const START=-520,END=40;
-  // Follow the real road into the camera (the westbound way in) when its shape is known; otherwise a straight line.
+  // Follow the real road into the camera when its shape is known (westbound if there's a choice); otherwise a straight line.
   const P=pathsFor(cam);
   const ways=(P||[]).filter(p=>p.len>=-START+20).map(p=>{const a=p.p[p.p.length-2],b=p.p[p.p.length-1];return {p,diff:Math.abs(((bear(a[0],a[1],b[0],b[1])-hd+540)%360)-180)}}).sort((x,y)=>x.diff-y.diff);
-  demoRoute=ways.length&&ways[0].diff<60?ways[0].p:null;
+  demoRoute=ways.length?ways[0].p:null;
   const posAt=s=>{
     if(demoRoute){
       const r=demoRoute,a=r.len+Math.min(s,0);let i=1;while(i<r.p.length-1&&r.cum[i]<a)i++;
