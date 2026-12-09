@@ -2,7 +2,7 @@ name: Refresh camera data
 
 # Every Monday, download the latest Scottish camera list from safetycameras.gov.scot
 # and rest-of-UK and Italian cameras from OpenStreetMap, rebuild the app's lists and commit them. Render redeploys on each commit.
-# You can also run it by hand from the Actions tab ("Run workflow"); it also runs when the scripts change.
+# You can also run it by hand from the Actions tab ("Run workflow"); it also runs when its scripts change.
 on:
   schedule:
     - cron: "17 5 * * 1"  # Mondays 05:17 UTC
@@ -11,7 +11,8 @@ on:
   push:
     branches: [main]
     paths:
-      - "scripts/**"
+      - "scripts/refresh.py"
+      - "scripts/refresh_osm.py"
       - ".github/workflows/refresh-cameras.yml"
 
 permissions:
