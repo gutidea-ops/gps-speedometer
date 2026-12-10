@@ -1,0 +1,94 @@
+name: Build speed-limit map
+
+# Builds the map behind the speed-limit sign in the app's header: every road in the UK and Italy
+# with its limit, from OpenStreetMap (Geofabrik extracts), cut into ~5 km squares the app downloads
+# for where you are. Published on this repo's GitHub Pages site, so nothing is committed to the repo.
+# If any region fails to download, the run stops and last week's map stays live.
+on:
+  schedule:
+    - cron: "17 3 * * 1"   # Mondays; Geofabrik's daily extracts are ready well before this
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/build_limits.py"
+      - ".github/workflows/build-limits.yml"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq osmium-tool
+          pip install -q osmium
+
+      - name: Download OpenStreetMap extracts and keep only roads
+        run: |
+          mkdir -p work && cd work
+          GF=https://download.geofabrik.de/europe
+          ROADS="w/highway=motorway,motorway_link,trunk,trunk_link,primary,primary_link,secondary,secondary_link,tertiary,tertiary_link,unclassified,residential,living_street,road"
+          get() { for i in 1 2 3; do curl -fsSL --retry 3 -o "$1.osm.pbf" "$2" && return 0; sleep 60; done; return 1; }
+          roads() { osmium tags-filter "$1.osm.pbf" $ROADS -o "$1-roads.osm.pbf" --overwrite && rm -f "$1.osm.pbf"; }
+          for r in wales scotland england; do
+            get $r $GF/united-kingdom/$r-latest.osm.pbf && roads $r || echo "::error::$r failed"
+          done
+          get italy $GF/italy-latest.osm.pbf && roads italy || echo "::error::italy failed"
+          # Northern Ireland: cut out of the all-Ireland extract along its boundary
+          if get ireland $GF/ireland-and-northern-ireland-latest.osm.pbf; then
+            osmium tags-filter ireland.osm.pbf r/ISO3166-2=GB-NIR -o nir-boundary.osm.pbf --overwrite &&
+            osmium export nir-boundary.osm.pbf --geometry-types=polygon -o nir.geojson --overwrite &&
+            roads ireland &&
+            osmium extract -p nir.geojson -s complete_ways ireland-roads.osm.pbf -o nir-roads.osm.pbf --overwrite ||
+            echo "::error::Northern Ireland failed"
+          else
+            echo "::error::Northern Ireland download failed"
+          fi
+          ls -la
+
+      - name: Build speed-limit squares
+        env:
+          PYTHONUNBUFFERED: "1"
+        run: |
+          # Wales and Scotland first: a road crossing the border takes their rules (20 mph default in Wales)
+          args=""
+          for p in wal:wales sct:scotland nir:nir eng:england ita:italy; do
+            f=work/${p#*:}-roads.osm.pbf
+            if [ ! -s "$f" ]; then echo "::error::missing $f, keeping last week's map"; exit 1; fi
+            args="$args ${p%%:*}=$f"
+          done
+          python3 scripts/build_limits.py site $args
+          n=$(find site/limits/c -name '*.json' | wc -l)
+          echo "Squares: $n, size: $(du -sh site | cut -f1)"
+          if [ "$n" -lt 10000 ]; then echo "::error::only $n squares, something went wrong"; exit 1; fi
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

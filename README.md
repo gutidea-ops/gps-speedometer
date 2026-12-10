@@ -38,9 +38,18 @@ The site is an installable web app (`manifest.webmanifest`, icons in `icons/`). 
 
 ## Road shapes for alerts
 
-`scripts/build_paths.py` (workflow "Build road shapes for camera alerts", daily at 02:41 UTC and after each camera refresh) fetches, from OpenStreetMap, the road leading up to each camera and follows it back against the traffic: 650 m where the limit is under 60 km/h, 900 m up to 99 km/h, 1,700 m above (750 m if unknown), in each direction traffic can come from. At junctions it keeps to the same road (same way, ref or name) or the straightest way on, and within 250 m of the camera it also follows side roads joining at any angle (up to 4 ways in per direction). Where OpenStreetMap clearly says which traffic a camera checks (`direction=forward/backward` on a camera node in the road, or an enforcement relation's `from` point), only that way in is kept; otherwise all are kept, so no warning is lost.
+`scripts/build_paths.py` (workflow "Build road shapes for camera alerts", four times a day at 02:41, 08:41, 14:41 and 20:41 UTC, and after each camera refresh) fetches, from OpenStreetMap, the road leading up to each camera and follows it back against the traffic: 650 m where the limit is under 60 km/h, 900 m up to 99 km/h, 1,700 m above (750 m if unknown), in each direction traffic can come from. At junctions it keeps to the same road (same way, ref or name) or the straightest way on, and within 250 m of the camera it also follows side roads joining at any angle (up to 4 ways in per direction). Where OpenStreetMap clearly says which traffic a camera checks (`direction=forward/backward` on a camera node in the road, or an enforcement relation's `from` point), only that way in is kept; otherwise all are kept, so no warning is lost.
 
-Output: `data/paths-sc.json`, `data/paths-uk.json`, `data/paths-it.json`, keyed by the camera's coordinates to 5 decimals, polylines in Google's encoding. Each run works for up to 42 minutes and carries on next time; after the first full pass only new cameras are fetched, and shapes older than 180 days (or built with older rules) are rebuilt a few at a time.
+Output: `data/paths-sc.json`, `data/paths-uk.json`, `data/paths-it.json`, keyed by the camera's coordinates to 5 decimals, polylines in Google's encoding. Each run works for up to 100 minutes and carries on next time; after the first full pass only new cameras are fetched, and shapes older than 180 days (or built with older rules) are rebuilt a few at a time.
+
+## Speed-limit sign
+
+In the UK and Italy the title at the top ("Speedometer" / "Tachimetro") is replaced by a road sign with the limit of the road you're on. Where the limit isn't known, the title comes back.
+
+- **Map**: `scripts/build_limits.py` (workflow "Build speed-limit map", Mondays 03:17 UTC) downloads the Geofabrik OpenStreetMap extracts for England, Scotland, Wales, Northern Ireland (cut from the all-Ireland extract along its boundary) and Italy, keeps the roads (`osmium tags-filter`), and writes every road with its limit into squares of 0.05° × 0.08° (about 5.5 × 5 km in the UK, 5.5 × 6.5 km in Italy). They're published on the repo's GitHub Pages site (`https://gutidea-ops.github.io/gps-speedometer/limits/`), not committed. If any region fails, the run stops and last week's map stays live.
+- **Limits**, best first: `maxspeed` (and `maxspeed:forward` / `:backward`) as posted; legal limits named by `maxspeed:type`, `source:maxspeed`, `zone:maxspeed` (GB:nsl_single 60, GB:nsl_dual 70, GB:motorway 70, IT:urban 50, IT:rural 90, IT:trunk 110, IT:motorway 130...); then estimated, only where the law leaves little doubt: UK motorways 70, lit roads 30 (20 in Wales), unlit A/B/minor roads 60 or 70 on dual carriageways; Italian motorways 130 and `motorroad=yes` 110. Everything else is left unknown rather than guessed.
+- **Matching**: the app downloads the square it's in (and the next one within 700 m of an edge), and picks the road within 16-40 m (by GPS accuracy) that runs the way you're heading (within 45°), using the right limit for your direction on roads with a different limit each way. A new limit has to show on two fixes in a row before the sign changes, and the sign stays for up to 8 seconds if the road is lost for a moment. Stopped, it keeps the last limit. Squares are cached on the phone (Cache Storage) and cleared when a new weekly map comes out.
+- **Display**: the limit in the road's own units (mph in the UK, km/h in Italy), with the unit written next to it if the speedometer uses the other one. Estimated limits get a dashed grey ring. Over the limit, the sign and the speed turn red (posted limits only).
 
 ## Night mode
 
@@ -50,7 +59,7 @@ Auto works out the sun's height on the phone from the last GPS position and the 
 
 ## Disclaimer and information page
 
-Every time the app opens it shows a pop-up saying it's a free app and that we accept no liability for the accuracy of the information. "I understand" closes it.
+Every time the app opens it shows a pop-up saying it's a free app and that we accept no liability for the accuracy of the information. "Accept and start" closes it and starts the GPS.
 
 `info.html` holds everything else, in English and Italian: how the alerts work, camera counts and dates for each country (read live from the data files), what isn't covered, the terms and conditions (`info.html#terms`), privacy, and credits and licences. It shares the language choice with the app.
 
