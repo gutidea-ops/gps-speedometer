@@ -25,7 +25,9 @@ Where a limit comes from, best first:
   Anything else is left as 0 (not known); the app then shows no limit rather than guess.
 
 Usage: build_limits.py OUT region=file.osm.pbf [region=file.osm.pbf ...]
-Regions: eng, sct, wal, nir (miles per hour), ita (km/h).
+Regions: eng, sct, wal, nir (miles per hour), ita (km/h). Files are read in the order given and a road
+already read is skipped, so for Northern Ireland pass the whole-UK extract as nir after eng, sct and wal:
+what's left is Northern Ireland (roads outside its rough box are ignored, as a safety net).
 """
 import json
 import math
@@ -47,6 +49,7 @@ ROADS = {"motorway", "motorway_link", "trunk", "trunk_link", "primary", "primary
          "secondary", "secondary_link", "tertiary", "tertiary_link", "unclassified",
          "residential", "living_street", "road"}
 UK_REGIONS = {"eng", "sct", "wal", "nir"}
+NIR_BOX = (54.0, 55.32, -8.25, -5.40)    # lat min/max, lon min/max around Northern Ireland
 REGIONS = UK_REGIONS | {"ita"}
 
 MPH = 1.609344
@@ -251,6 +254,10 @@ class Builder:
             return
         if tags.get("area") == "yes":
             return
+        if region == "nir":
+            la, lo = coords[len(coords) // 2]
+            if not (NIR_BOX[0] <= la <= NIR_BOX[1] and NIR_BOX[2] <= lo <= NIR_BOX[3]):
+                return
         self.seen.add(wid)
         fwd, bwd, est = way_limits(tags, hw, region)
         ow = oneway_of(tags, hw)

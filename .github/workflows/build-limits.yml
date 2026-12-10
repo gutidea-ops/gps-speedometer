@@ -82,16 +82,10 @@ jobs:
         timeout-minutes: 90
         run: work/get.sh england https://download.geofabrik.de/europe/united-kingdom/england-latest.osm.pbf http://download.openstreetmap.fr/extracts/europe/united_kingdom/england-latest.osm.pbf
 
+      # Northern Ireland: the whole-UK extract, read after England, Scotland and Wales, so only its roads are new
       - name: Northern Ireland
-        timeout-minutes: 25
-        run: |
-          work/get.sh ireland https://download.geofabrik.de/europe/ireland-and-northern-ireland-latest.osm.pbf
-          cd work
-          osmium tags-filter ireland.osm.pbf r/ISO3166-2=GB-NIR -o nir-boundary.osm.pbf --overwrite
-          osmium export nir-boundary.osm.pbf --geometry-types=polygon -o nir.geojson --overwrite
-          osmium tags-filter ireland.osm.pbf w/highway=motorway,motorway_link,trunk,trunk_link,primary,primary_link,secondary,secondary_link,tertiary,tertiary_link,unclassified,residential,living_street,road -o ireland-roads.osm.pbf --overwrite
-          osmium extract -p nir.geojson -s complete_ways ireland-roads.osm.pbf -o nir-roads.osm.pbf --overwrite
-          rm -f ireland.osm.pbf ireland-roads.osm.pbf && ls -la nir-roads.osm.pbf
+        timeout-minutes: 60
+        run: work/get.sh uk https://download.geofabrik.de/europe/united-kingdom-latest.osm.pbf http://download.openstreetmap.fr/extracts/europe/united_kingdom-latest.osm.pbf
 
       - name: Italy
         timeout-minutes: 100
@@ -101,9 +95,10 @@ jobs:
         env:
           PYTHONUNBUFFERED: "1"
         run: |
-          # Wales and Scotland first: a road crossing the border takes their rules (20 mph default in Wales)
+          # Wales and Scotland first: a road crossing the border takes their rules (20 mph default in Wales).
+          # Then England, then the whole UK as Northern Ireland: everything not already read is in Northern Ireland.
           args=""
-          for p in wal:wales sct:scotland nir:nir eng:england ita:italy; do
+          for p in wal:wales sct:scotland eng:england nir:uk ita:italy; do
             f=work/${p#*:}-roads.osm.pbf
             if [ ! -s "$f" ]; then echo "::error::missing $f, keeping last week's map"; exit 1; fi
             args="$args ${p%%:*}=$f"
@@ -112,6 +107,15 @@ jobs:
           n=$(find site/c -name '*.js' | wc -l)
           echo "Squares: $n, size: $(du -sh site | cut -f1)"
           if [ "$n" -lt 10000 ]; then echo "::error::only $n squares, something went wrong"; exit 1; fi
+          # Every region must have a sensible number of roads, or last week's map stays
+          python3 -c "
+          import json,sys
+          m=json.loads(open('site/meta.js').read().strip()[8:-1])['regions']
+          need={'wal':50000,'sct':100000,'eng':1000000,'nir':15000,'ita':1000000}
+          bad=[f'{k}: {m.get(k,{}).get(\"ways\",0)} roads' for k,n in need.items() if m.get(k,{}).get('ways',0)<n]
+          print('Roads per region:',{k:v.get('ways',0) for k,v in m.items()})
+          sys.exit('::error::too few roads in '+', '.join(bad) if bad else 0)
+          "
 
       - name: Publish on the limits branch (Render redeploys the map site)
         env:
