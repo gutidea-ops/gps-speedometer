@@ -1,0 +1,1 @@
+LIMSQ("1125/-78",{"u":"mph","w":[[60,60,0,"kgHfAvLgYZiAbCqQxEuX~FaSdKuZlAmEvAoD"],[0,0,0,"mtFgaCj@HvAzBn@RvAjA"],[0,0,0,"ueH_@dJ`V"],[0,0,0,"{_IqfJxJeD`Da@jAk@vAqA|@d@nAdD"]]})

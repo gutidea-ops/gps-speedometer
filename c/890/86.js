@@ -1,0 +1,1 @@
+LIMSQ("890/86",{"u":"kmh","w":[[20,20,0,"d@wcGiBh@kBfB"],[20,20,0,"goAmbEy@n@{Dt@uFjBwCrA}HzGmEzE"],[0,0,0,"n@yoF_A|@sArByBlB{Az@mBjBkCxD"],[20,20,0,"oDe_GyCnBwAj@wCxBoAnAm@vBOPy@ToDrDuBbBg@v@_@rAyAdAeAfBm@tAWzB_@r@eFjD}Ch@wAGu@Ya@DkEbCwFdEcBESJa@n@"],[20,20,0,"wsBoiDy@`@S^MtA{@vCkAZiB`BMt@d@xA"]]})

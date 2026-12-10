@@ -1,0 +1,1 @@
+LIMSQ("1145/-41",{"u":"mph","w":[[0,0,0,"enD_hC{A{FwBeBo@eC"],[60,60,2,"eoBwgDo@l@i@bAo@|CyExLaD|AiBbD]`@}@^{Ab@aBz@a@@{CYmIkD}Cq@}DCm@FkCtAuD`D}@|A}HlX{HjX{HlXuAjGsBpO_BrNc@tBm@`B"],[0,0,0,"ivDgwCOc@"],[0,0,0,"ssC_fCiAtD"],[0,0,0,"s~EyCgC`H"],[0,0,0,"wtCscCs@]Eb@"],[0,0,0,"w}EsE[x@"],[0,0,0,"yvDkxCw@cCoB_X"]]})
