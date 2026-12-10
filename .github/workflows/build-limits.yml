@@ -2,7 +2,8 @@ name: Build speed-limit map
 
 # Builds the map behind the speed-limit sign in the app's header: every road in the UK and Italy
 # with its limit, from OpenStreetMap (Geofabrik extracts), cut into ~5 km squares the app downloads
-# for where you are. Published on this repo's GitHub Pages site, so nothing is committed to the repo.
+# for where you are. Published as a single commit on the `limits` branch (replaced every week, so its
+# history doesn't grow), which the Render static site "gps-speedometer-limits" serves. main is untouched.
 # If any region fails to download, the run stops and last week's map stays live.
 on:
   schedule:
@@ -15,12 +16,10 @@ on:
       - ".github/workflows/build-limits.yml"
 
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write
 
 concurrency:
-  group: pages
+  group: speed-limit-map
   cancel-in-progress: false
 
 jobs:
@@ -75,20 +74,18 @@ jobs:
             args="$args ${p%%:*}=$f"
           done
           python3 scripts/build_limits.py site $args
-          n=$(find site/limits/c -name '*.json' | wc -l)
+          n=$(find site/c -name '*.js' | wc -l)
           echo "Squares: $n, size: $(du -sh site | cut -f1)"
           if [ "$n" -lt 10000 ]; then echo "::error::only $n squares, something went wrong"; exit 1; fi
 
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: site
-
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Publish on the limits branch (Render redeploys the map site)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd site
+          git init -q -b limits
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Speed-limit map $(date -u +%Y-%m-%d), built from OpenStreetMap"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" limits

@@ -2,10 +2,14 @@
 """Build the speed-limit map the app uses for the limit sign in its header.
 
 Reads OpenStreetMap road data (one .osm.pbf per region, already cut down to roads with
-`osmium tags-filter`) and writes small JSON squares the app downloads for where you are:
+`osmium tags-filter`) and writes small squares the app downloads for where you are. They're
+published on the `limits` branch and served by a separate Render static site. Render doesn't let
+other sites read plain JSON without extra settings, so each file is a script that hands its data
+to the app (LIMMETA(...) / LIMSQ(...)), which a page can load from any address:
 
-    OUT/limits/meta.json                 build id, square size, counts
-    OUT/limits/c/<la>/<lo>.json          roads in one square, la = floor(lat/0.05), lo = floor(lon/0.08)
+    OUT/meta.js                 LIMMETA({v: build id, lat/lon: square size, idx: squares that exist, counts})
+    OUT/c/<la>/<lo>.js          LIMSQ("<la>/<lo>", square), la = floor(lat/0.05), lo = floor(lon/0.08)
+    OUT/index.html              what this is, with the OpenStreetMap credit
 
 Each square:  {"u": "mph"|"kmh", "w": [[forward, backward, flags, polyline], ...]}
   forward / backward  limit for traffic going along / against the drawn direction; 0 = not known
@@ -286,23 +290,46 @@ class Builder:
                 self.cells[c].append([fwd, bwd, flags, encode(r, origin)])
 
     def write(self, out):
-        base = os.path.join(out, "limits")
-        os.makedirs(os.path.join(base, "c"), exist_ok=True)
-        total = 0
+        os.makedirs(os.path.join(out, "c"), exist_ok=True)
+        total, rows = 0, defaultdict(list)
         for (la, lo), recs in self.cells.items():
-            d = os.path.join(base, "c", str(la))
+            if not recs:
+                continue
+            d = os.path.join(out, "c", str(la))
             os.makedirs(d, exist_ok=True)
             recs.sort(key=lambda r: (r[3]))      # stable output: same data, same file
             body = json.dumps({"u": self.units[(la, lo)], "w": recs}, separators=(",", ":"))
-            with open(os.path.join(d, f"{lo}.json"), "w") as f:
-                f.write(body)
+            with open(os.path.join(d, f"{lo}.js"), "w") as f:
+                f.write(f'LIMSQ("{la}/{lo}",{body})')
             total += len(body)
+            rows[la].append(lo)
+        # Which squares exist, as runs per row: {"la": [[lo_from, lo_to], ...]}, so the app never asks for sea
+        idx = {}
+        for la, los in rows.items():
+            los.sort()
+            runs = [[los[0], los[0]]]
+            for lo in los[1:]:
+                if lo == runs[-1][1] + 1:
+                    runs[-1][1] = lo
+                else:
+                    runs.append([lo, lo])
+            idx[str(la)] = runs
         meta = {"v": time.strftime("%Y%m%d%H%M", time.gmtime()), "lat": LAT_STEP, "lon": LON_STEP,
-                "cells": len(self.cells), "bytes": total,
+                "cells": sum(len(v) for v in rows.values()), "bytes": total,
                 "regions": {k: dict(v) for k, v in self.stats.items()}}
-        with open(os.path.join(base, "meta.json"), "w") as f:
-            json.dump(meta, f, separators=(",", ":"))
+        with open(os.path.join(out, "meta.js"), "w") as f:
+            f.write("LIMMETA(" + json.dumps(dict(meta, idx=idx), separators=(",", ":")) + ")")
+        with open(os.path.join(out, "index.html"), "w") as f:
+            f.write(INDEX_HTML.format(v=meta["v"], n=meta["cells"]))
         return meta
+
+
+INDEX_HTML = """<!doctype html><meta charset="utf-8"><title>Speed-limit map</title>
+<p>Speed-limit map for <a href="https://gps-speedometer.onrender.com">GPS Speedometer</a>, built {v} ({n} squares).
+Built weekly from <a href="https://www.openstreetmap.org">OpenStreetMap</a> data, &copy; OpenStreetMap contributors,
+available under the <a href="https://www.openstreetmap.org/copyright">Open Database Licence</a>.
+Source: <a href="https://github.com/gutidea-ops/gps-speedometer">github.com/gutidea-ops/gps-speedometer</a>.</p>
+"""
 
 
 class Handler(osmium.SimpleHandler):

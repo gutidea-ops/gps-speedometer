@@ -627,31 +627,52 @@ function camCheck(lat,lon,v){
 function clearAlert(){active=null;$('alert').hidden=true;$('alert').classList.remove('over');$('spd').classList.remove('over')}
 
 // ---- Speed limit of the road you're on (sign in the header) ----
-// A map of every road in the UK and Italy with its limit, built weekly from OpenStreetMap by scripts/build_limits.py
-// and published on GitHub Pages in ~5 km squares. The app downloads the square you're in (and the next one when you're
-// near its edge), finds the road under you that runs the way you're heading, and shows its limit. Squares are kept on the
-// phone (Cache Storage) for weak signal. Only the square is requested, never your exact position.
-const LIM_BASE='https://gutidea-ops.github.io/gps-speedometer/limits/',LQ=1e5,LQLAT=5000,LQLON=8000,LGRID=200;
-const LCELLS=new Map();
-let limVer=store.get('spd-limv')||'0',limReady=null;
+// A map of every road in the UK and Italy with its limit, built weekly from OpenStreetMap by scripts/build_limits.py and
+// served from the `limits` branch by a second Render site, in ~5 km squares. The app loads the square you're in (and the
+// next one when you're near its edge), finds the road under you that runs the way you're heading, and shows its limit.
+// Each square is a small script calling LIMSQ(...), so it loads from the other address without any server settings.
+// Squares are kept on the phone (Cache Storage) for weak signal. Only the square is requested, never your exact position.
+const LIM_BASE='https://gps-speedometer-limits.onrender.com/',LQ=1e5,LQLAT=5000,LQLON=8000,LGRID=200;
+const LCELLS=new Map(),LWAIT=new Map();
+let limVer=store.get('spd-limv')||'0',limReady=null,limIdx=null,limMetaT=0;
 const lim={key:null,r:null,t:0,cand:null,candN:0};
-function limInit(){
-  limReady=fetch(LIM_BASE+'meta.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(m=>{
-    if(!m||!m.v)return;
-    const v=String(m.v);
-    if(v!==limVer){try{caches.delete('spd-limits')}catch(e){}LCELLS.clear();limVer=v;store.set('spd-limv',v)}
-  }).catch(()=>{});
+window.LIMSQ=(k,j)=>{const f=LWAIT.get(k);if(f)f(j)};
+window.LIMMETA=m=>{const f=LWAIT.get('meta');if(f)f(m)};
+function limScript(url,key,ms){
+  return new Promise(res=>{
+    const s=document.createElement('script');let done=false;
+    const fin=v=>{if(done)return;done=true;if(LWAIT.get(key)===fin)LWAIT.delete(key);s.remove();res(v||null)};
+    LWAIT.set(key,fin);s.async=true;s.src=url;s.onerror=()=>fin(null);setTimeout(()=>fin(null),ms||15000);
+    document.head.appendChild(s);
+  });
 }
-async function limFetch(path){
+async function limCache(){try{return await caches.open('spd-limits')}catch(e){return null}}
+async function limPut(url,j){try{const c=await limCache();if(c)await c.put(url,new Response(JSON.stringify(j)))}catch(e){}}
+async function limGet(url){try{const c=await limCache();const r=c&&await c.match(url,{ignoreSearch:true});return r?await r.json():null}catch(e){return null}}
+// Which squares exist and which weekly build to ask for; the last copy is kept on the phone for weak signal.
+function limInit(){
+  limMetaT=performance.now();
+  limReady=(async()=>{
+    let m=await limScript(LIM_BASE+'meta.js?t='+Date.now(),'meta',10000);
+    const fresh=!!(m&&m.v);
+    if(!fresh)m=await limGet(LIM_BASE+'meta.js');
+    if(!m||!m.v||!m.idx)return;
+    const v=String(m.v);
+    if(fresh&&v!==limVer){try{await caches.delete('spd-limits')}catch(e){}LCELLS.clear();limVer=v;store.set('spd-limv',v)}
+    if(fresh)limPut(LIM_BASE+'meta.js',m);
+    limIdx=new Map(Object.entries(m.idx).map(([a,r])=>[+a,r]));
+  })();
+}
+const limHas=(a,b)=>(limIdx.get(a)||[]).some(r=>b>=r[0]&&b<=r[1]);
+async function limFetch(a,b){
+  if(!limIdx&&performance.now()-limMetaT>60000)limInit(); // no map index yet (offline at start): ask again now and then
   await limReady;
-  const url=`${LIM_BASE}${path}?v=${limVer}`;
-  try{
-    const r=await fetch(url);
-    if(r.ok){const j=await r.clone().json();try{(await caches.open('spd-limits')).put(url,r)}catch(e){}return j}
-    if(r.status===404)return {w:[]}; // no roads here: sea, or outside the UK and Italy
-  }catch(e){}
-  try{const m=await (await caches.open('spd-limits')).match(url,{ignoreSearch:true});if(m)return await m.json()}catch(e){}
-  return null; // couldn't get it now: try again in a while
+  if(!limIdx)return null;
+  if(!limHas(a,b))return {w:[]}; // no roads here: sea, or outside the UK and Italy
+  const url=`${LIM_BASE}c/${a}/${b}.js`;
+  const j=await limScript(`${url}?v=${limVer}`,`${a}/${b}`);
+  if(j){limPut(url,j);return j}
+  return await limGet(url); // couldn't load it now: use the copy on the phone, or try again in a while
 }
 // Decode one square into segments, filed on a ~200 m grid so a lookup only checks the roads nearby.
 function limBuild(c,a,b,j){
@@ -679,7 +700,7 @@ function limCell(a,b){
   const k=a+'/'+b;let c=LCELLS.get(k);
   if(c){LCELLS.delete(k);LCELLS.set(k,c);if(c.st!=='err'||performance.now()-c.t<30000)return c}
   c={st:'load',t:performance.now()};LCELLS.set(k,c);
-  limFetch(`c/${a}/${b}.json`).then(j=>{
+  limFetch(a,b).then(j=>{
     if(!j){c.st='err';c.t=performance.now();return}
     if(!Array.isArray(j.w)||!j.w.length){c.st='none';return}
     try{limBuild(c,a,b,j);c.st='ok'}catch(e){c.st='none'}
