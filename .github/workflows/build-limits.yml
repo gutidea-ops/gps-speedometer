@@ -25,7 +25,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 200
     steps:
       - uses: actions/checkout@v4
 
@@ -39,28 +39,59 @@ jobs:
           sudo apt-get install -y -qq osmium-tool
           pip install -q osmium
 
-      - name: Download OpenStreetMap extracts and keep only roads
+      # One step per region, so the run page shows progress and a stalled download can't hold up the rest.
+      # get: Geofabrik first, then openstreetmap.fr; gives up on a download slower than 300 KB/s for 2 minutes.
+      - name: Prepare download helper
         run: |
-          mkdir -p work && cd work
-          GF=https://download.geofabrik.de/europe
+          mkdir -p work
+          cat > work/get.sh <<'SH'
+          #!/bin/bash
+          # get.sh NAME URL [URL...]  ->  work/NAME-roads.osm.pbf (roads only)
+          set -u
+          name=$1; shift
+          cd "$(dirname "$0")"
           ROADS="w/highway=motorway,motorway_link,trunk,trunk_link,primary,primary_link,secondary,secondary_link,tertiary,tertiary_link,unclassified,residential,living_street,road"
-          get() { for i in 1 2 3; do curl -fsSL --retry 3 -o "$1.osm.pbf" "$2" && return 0; sleep 60; done; return 1; }
-          roads() { osmium tags-filter "$1.osm.pbf" $ROADS -o "$1-roads.osm.pbf" --overwrite && rm -f "$1.osm.pbf"; }
-          for r in wales scotland england; do
-            get $r $GF/united-kingdom/$r-latest.osm.pbf && roads $r || echo "::error::$r failed"
+          for url in "$@"; do
+            for try in 1 2; do
+              echo "Downloading $url (try $try)"
+              if curl -fSL --connect-timeout 30 --speed-limit 300000 --speed-time 120 --max-time 1800 -sS \
+                   -w "  %{size_download} bytes in %{time_total}s (%{speed_download} B/s)\n" -o "$name.osm.pbf" "$url"; then
+                [ "$name" = ireland ] && exit 0   # Northern Ireland is cut out of it in the next step
+                osmium tags-filter "$name.osm.pbf" $ROADS -o "$name-roads.osm.pbf" --overwrite && rm -f "$name.osm.pbf" && ls -la "$name-roads.osm.pbf" && exit 0
+              fi
+              sleep 20
+            done
           done
-          get italy $GF/italy-latest.osm.pbf && roads italy || echo "::error::italy failed"
-          # Northern Ireland: cut out of the all-Ireland extract along its boundary
-          if get ireland $GF/ireland-and-northern-ireland-latest.osm.pbf; then
-            osmium tags-filter ireland.osm.pbf r/ISO3166-2=GB-NIR -o nir-boundary.osm.pbf --overwrite &&
-            osmium export nir-boundary.osm.pbf --geometry-types=polygon -o nir.geojson --overwrite &&
-            roads ireland &&
-            osmium extract -p nir.geojson -s complete_ways ireland-roads.osm.pbf -o nir-roads.osm.pbf --overwrite ||
-            echo "::error::Northern Ireland failed"
-          else
-            echo "::error::Northern Ireland download failed"
-          fi
-          ls -la
+          echo "::error::$name: all downloads failed"; exit 1
+          SH
+          chmod +x work/get.sh
+
+      - name: Wales
+        timeout-minutes: 20
+        run: work/get.sh wales https://download.geofabrik.de/europe/united-kingdom/wales-latest.osm.pbf http://download.openstreetmap.fr/extracts/europe/united_kingdom/wales-latest.osm.pbf
+
+      - name: Scotland
+        timeout-minutes: 20
+        run: work/get.sh scotland https://download.geofabrik.de/europe/united-kingdom/scotland-latest.osm.pbf http://download.openstreetmap.fr/extracts/europe/united_kingdom/scotland-latest.osm.pbf
+
+      - name: England
+        timeout-minutes: 45
+        run: work/get.sh england https://download.geofabrik.de/europe/united-kingdom/england-latest.osm.pbf http://download.openstreetmap.fr/extracts/europe/united_kingdom/england-latest.osm.pbf
+
+      - name: Northern Ireland
+        timeout-minutes: 25
+        run: |
+          work/get.sh ireland https://download.geofabrik.de/europe/ireland-and-northern-ireland-latest.osm.pbf
+          cd work
+          osmium tags-filter ireland.osm.pbf r/ISO3166-2=GB-NIR -o nir-boundary.osm.pbf --overwrite
+          osmium export nir-boundary.osm.pbf --geometry-types=polygon -o nir.geojson --overwrite
+          osmium tags-filter ireland.osm.pbf w/highway=motorway,motorway_link,trunk,trunk_link,primary,primary_link,secondary,secondary_link,tertiary,tertiary_link,unclassified,residential,living_street,road -o ireland-roads.osm.pbf --overwrite
+          osmium extract -p nir.geojson -s complete_ways ireland-roads.osm.pbf -o nir-roads.osm.pbf --overwrite
+          rm -f ireland.osm.pbf ireland-roads.osm.pbf && ls -la nir-roads.osm.pbf
+
+      - name: Italy
+        timeout-minutes: 45
+        run: work/get.sh italy https://download.geofabrik.de/europe/italy-latest.osm.pbf http://download.openstreetmap.fr/extracts/europe/italy-latest.osm.pbf
 
       - name: Build speed-limit squares
         env:
