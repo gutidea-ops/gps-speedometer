@@ -2,7 +2,7 @@
 
 A single-page speedometer that reads your phone's GPS, with mph / km/h, trip stats, night mode and speed camera alerts for the UK and Italy.
 
-Open it from an https:// address in Safari or Chrome, allow location access, and press Start. Add it to your home screen to use it like an app.
+Open it from an https:// address in Safari or Chrome, tap "Accept and start" on the opening notice and allow location access: the speedometer and camera alerts then run by themselves until you close the page. Trip details (distance, time, top and average speed) are recorded only after Start in the Trip details panel; Stop pauses, Reset clears. Add it to your home screen to use it like an app.
 
 ## Camera alerts
 

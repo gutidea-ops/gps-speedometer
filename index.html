@@ -165,9 +165,12 @@ main{max-width:1100px;margin:0 auto;padding:10px max(4vw,16px) 28px;display:grid
   .stat b{display:block;font-size:clamp(24px,6.5vw,34px);font-weight:600;line-height:1.15;white-space:nowrap}
   .stat span{font-size:13px;color:var(--dim)}
   @media(max-width:560px),(orientation:landscape) and (max-height:560px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
-  .ctl{display:grid;grid-template-columns:2fr 1fr;gap:10px}
-  .ctl button{min-height:58px;border-radius:14px;border:1px solid var(--line);background:var(--panel);font-weight:600;font-size:17px}
-  #go{background:var(--ink);color:var(--bg);border-color:var(--ink);font-size:19px}
+  .tctl{display:grid;grid-template-columns:2fr 1fr;gap:10px;padding:12px;border-top:1px solid var(--line)}
+  .tctl button{min-height:52px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-weight:600;font-size:17px}
+  .trip.rec .tsum::before{content:"";display:inline-block;width:9px;height:9px;margin-right:7px;border-radius:50%;background:var(--red);vertical-align:1px}
+  #retry{display:block;margin-top:10px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid currentColor;background:none;color:inherit;font-weight:600}
+  #retry[hidden]{display:none}
+  #go{background:var(--ink);color:var(--bg);border-color:var(--ink);font-size:18px}
   #go.on{background:var(--red);border-color:var(--red);color:#fff}
   .msg{margin:0;padding:12px 14px;border-radius:12px;background:#2a1513;border:1px solid #5a2620;color:#ffd9d4;font-size:15px}
   .cams{border-top:1px solid var(--line);padding-top:14px}
@@ -205,12 +208,12 @@ main{max-width:1100px;margin:0 auto;padding:10px max(4vw,16px) 28px;display:grid
         <div class="stat"><span data-t="dist">Distance</span><b class="num" id="dist">0.00</b></div>
         <div class="stat"><span data-t="time">Trip time</span><b class="num" id="time">0:00</b></div>
       </div>
+      <div class="tctl">
+        <button id="go">Start</button>
+        <button id="reset" data-t="reset">Reset</button>
+      </div>
     </details>
-    <p class="msg" id="msg" role="alert" hidden></p>
-    <section class="ctl">
-      <button id="go">Start</button>
-      <button id="reset" data-t="reset">Reset</button>
-    </section>
+    <p class="msg" id="msg" role="alert" hidden><span id="msgt"></span><button id="retry" hidden data-t="retry">Try again</button></p>
     <section class="cams" aria-label="Camera alerts">
       <div class="opts">
         <div class="opt">
@@ -300,7 +303,7 @@ html.night .mhead svg path{fill:#bdb6a8;stroke:#b3261e}
     </div>
     <p id="d-body" data-t="d_body">GPS Speedometer is a free app. Camera locations and speed limits come from public and volunteer sources and may be incomplete, out of date or wrong. Your speed is an estimate from your phone's GPS.</p>
     <p data-t="d_body2">We accept no liability for the accuracy of this information, or for any fine, penalty, accident or loss. Always follow the road signs and the law, and don't use your phone while driving.</p>
-    <button class="mok" id="d-ok" data-t="d_ok">I understand</button>
+    <button class="mok" id="d-ok" data-t="d_ok">Accept and start</button>
     <div class="mfoot">
       <a href="info.html#terms" data-t="d_terms">Terms and full information</a>
       <div class="mlang" role="group" aria-label="Language" data-ta="langaria"><button id="dl-en" lang="en" aria-pressed="true">English</button><button id="dl-it" lang="it" aria-pressed="false">Italiano</button></div>
@@ -336,14 +339,14 @@ const L10N={
     night_tip:'Auto switches to night mode at sunset and back at sunrise where you are.',d_title:'Before you drive',
     d_body:"GPS Speedometer is a free app. Camera locations and speed limits come from public and volunteer sources and may be incomplete, out of date or wrong. Your speed is an estimate from your phone's GPS.",
     d_body2:"We accept no liability for the accuracy of this information, or for any fine, penalty, accident or loss. Always follow the road signs and the law, and don't use your phone while driving.",
-    d_ok:'I understand',d_terms:'Terms and full information',c_dormant:'Dormant sites',demo:'Try a simulated drive',demostop:'Stop simulated drive',
+    d_ok:'Accept and start',retry:'Try again',gpsoff:'GPS off',d_terms:'Terms and full information',c_dormant:'Dormant sites',demo:'Try a simulated drive',demostop:'Stop simulated drive',
     foot:"Speed comes from your phone's GPS and can trail the car's speedo by a second. The screen stays awake while it runs. Mount the phone before you drive.",
     type:{F:'Fixed speed camera',M:'Mobile camera site',R:'Red light camera',D:'Red light and speed camera',A:'Average speed camera'},
     say:{F:'Fixed speed camera ahead',M:'Mobile camera site ahead',R:'Red light camera ahead',D:'Red light and speed camera ahead',A:'Average speed camera ahead'},
     over:'Over the limit, slow down',dormant:' (dormant)',nolim:'Limit not listed',nsl:'National limit',limword:'limit',
     simulated:'Simulated drive, not real GPS',ahead:'Camera ahead',next:d=>`Next camera ${d}`,looking:'Looking for GPS…',nosignal:'No GPS signal yet',
     still:'Still looking for GPS…',lost:'GPS signal lost',stopped:'Stopped',
-    denied:'Location access was refused. Allow location for this page in your browser settings, then press Start. If you opened this inside the Claude app, location is blocked there: open the page in Safari or Chrome, or try the simulated drive.',
+    denied:'Location access was refused. Allow location for this page in your browser settings, then tap Try again. If you opened this inside the Claude app, location is blocked there: open the page in Safari or Chrome, or try the simulated drive.',
     nogeo:'This browser has no access to GPS.',https:'GPS only works when this page is opened from an https:// address.',notallowed:'This page is not allowed to read your location here.',
     sayzone:n=>`Average speed zone, ${n.replace('–','to')}`,sayNsl:', national speed limit',sayMph:l=>`, ${l} limit`,sayKmh:l=>`, ${l} kilometre an hour limit`,
     src:{O:'OpenStreetMap',S:'Surrey County Council',L:'Leeds City Council',T:'TfL 2019 list'},voice:'en-GB',locale:'en-GB'},
@@ -354,14 +357,14 @@ const L10N={
     night_tip:"In Auto la modalità notte si attiva al tramonto e si spegne all'alba, in base a dove ti trovi.",d_title:'Prima di partire',
     d_body:"Tachimetro GPS è un'app gratuita. Le posizioni degli autovelox e i limiti di velocità provengono da fonti pubbliche e da volontari e possono essere incompleti, non aggiornati o errati. La velocità è una stima del GPS del telefono.",
     d_body2:"Non ci assumiamo alcuna responsabilità per l'accuratezza di queste informazioni né per multe, sanzioni, incidenti o danni. Rispetta sempre la segnaletica e il Codice della Strada e non usare il telefono mentre guidi.",
-    d_ok:'Ho capito',d_terms:'Termini e informazioni complete',c_dormant:'Siti non attivi',demo:'Prova una guida simulata',demostop:'Ferma la guida simulata',
+    d_ok:'Accetta e avvia',retry:'Riprova',gpsoff:'GPS spento',d_terms:'Termini e informazioni complete',c_dormant:'Siti non attivi',demo:'Prova una guida simulata',demostop:'Ferma la guida simulata',
     foot:"La velocità arriva dal GPS del telefono e può essere in ritardo di un secondo rispetto al tachimetro dell'auto. Lo schermo resta acceso mentre è in funzione. Fissa il telefono prima di partire.",
     type:{F:'Autovelox fisso',M:'Postazione mobile',R:'Telecamera semaforo rosso',D:'Semaforo rosso e velocità',A:'Tutor / velocità media'},
     say:{F:'Autovelox fisso più avanti',M:'Postazione mobile più avanti',R:'Telecamera semaforo rosso più avanti',D:'Semaforo rosso e autovelox più avanti',A:'Tutor più avanti'},
     over:'Oltre il limite, rallenta',dormant:' (non attivo)',nolim:'Limite non indicato',nsl:'Limite nazionale',limword:'limite',
     simulated:'Guida simulata, non è GPS reale',ahead:'Autovelox più avanti',next:d=>`Prossimo autovelox a ${d}`,looking:'Cerco il GPS…',nosignal:'Ancora nessun segnale GPS',
     still:'Sto ancora cercando il GPS…',lost:'Segnale GPS perso',stopped:'Fermo',
-    denied:"Accesso alla posizione negato. Consenti la posizione per questa pagina nelle impostazioni del browser, poi premi Avvia. Se l'hai aperta dentro l'app di Claude, lì la posizione è bloccata: apri la pagina in Safari o Chrome, oppure prova la guida simulata.",
+    denied:"Accesso alla posizione negato. Consenti la posizione per questa pagina nelle impostazioni del browser, poi tocca Riprova. Se l'hai aperta dentro l'app di Claude, lì la posizione è bloccata: apri la pagina in Safari o Chrome, oppure prova la guida simulata.",
     nogeo:'Questo browser non ha accesso al GPS.',https:'Il GPS funziona solo se la pagina è aperta da un indirizzo https://.',notallowed:'Questa pagina non può leggere la tua posizione qui.',
     sayzone:n=>`Zona a velocità media, ${n}`,sayNsl:', limite nazionale',sayMph:l=>`, limite ${l} miglia orarie`,sayKmh:l=>`, limite ${l}`,
     src:{O:'OpenStreetMap',S:'Surrey County Council',L:'Leeds City Council',T:'elenco TfL 2019'},voice:'it-IT',locale:'it-IT'}
@@ -387,8 +390,8 @@ const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},se
 let unit=UNITS[store.get('spd-unit')]?store.get('spd-unit'):'mph';
 const prefs={alerts:true,sound:true,voice:true,mobile:true,dormant:false};
 try{Object.assign(prefs,JSON.parse(store.get('spd-prefs')||'{}'))}catch(e){}
-let mode=null,watchId=null,demoT=null,tick=null,wake=null,ac=null;
-let last=null,lastFix=0,disp=0,max=0,dist=0,moving=0,elapsed=0,runStart=0;
+let mode=null,watchId=null,demoT=null,loopT=null,tripOn=false,accepted=false,wake=null,ac=null;
+let last=null,lastFix=0,disp=0,max=0,dist=0,moving=0,elapsed=0,runStart=0,odo=0;
 let heading=null,headFrom=null,active=null,lastWarn=0,zoneOn=null,zoneT0=0,zoneD0=0,lastAcc=null;
 const recent=new Map();
 let nightMode=SUN.mode(),isNight=document.documentElement.classList.contains('night'),sunPos=null;
@@ -408,7 +411,7 @@ function drawDial(){
   $('ticks').innerHTML=h;
 }
 
-const tripMs=()=>elapsed+(tick!==null?performance.now()-runStart:0);
+const tripMs=()=>elapsed+(tripOn?performance.now()-runStart:0);
 function fmt(ms){const s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor(s/60)%60,ss=String(s%60).padStart(2,'0');return h?`${h}:${String(m).padStart(2,'0')}:${ss}`:`${m}:${ss}`}
 function fmtDist(m){
   if(unit==='mph'){const yd=m*1.09361;return yd<1000?`${Math.round(yd/10)*10} yd`:`${(m/1609.344).toFixed(1)} mi`}
@@ -446,7 +449,7 @@ function setStatus(acc,txt){
   else if(txt)dot.className='dot'+(mode?' warn':'');
   s.textContent=txt||(acc!=null?`GPS ±${Math.round(acc)} m`:'');
 }
-function showMsg(t){const m=$('msg');m.textContent=t;m.hidden=false}
+function showMsg(t,retry){$('msgt').textContent=t;$('retry').hidden=!retry;$('msg').hidden=false}
 function hideMsg(){$('msg').hidden=true}
 
 // ---- sound and voice ----
@@ -602,13 +605,13 @@ function camCheck(lat,lon,v){
     if(b&&mode==='gps')setStatus(lastAcc,T('next')(fmtDist(b.d)));
   }
   const z=zoneAt(lat,lon,v);
-  if(z&&zoneOn!==z){zoneOn=z;zoneT0=now;zoneD0=dist;beep(1,660);say(T('sayzone')(z.n))}
+  if(z&&zoneOn!==z){zoneOn=z;zoneT0=now;zoneD0=odo;beep(1,660);say(T('sayzone')(z.n))}
   if(!z)zoneOn=null;
   $('zone').hidden=!zoneOn;
   if(zoneOn){
     $('zname').textContent=zoneOn.n+(zoneOn.lim?` · ${zoneOn.lim} mph`:'');
     const dt=(now-zoneT0)/1000,u=UNITS[unit];
-    $('zavg').textContent=dt>5?`${Math.round((dist-zoneD0)/dt*u.k)} ${u.name}`:'–';
+    $('zavg').textContent=dt>5?`${Math.round((odo-zoneD0)/dt*u.k)} ${u.name}`:'–';
   }
 }
 function clearAlert(){active=null;$('alert').hidden=true;$('alert').classList.remove('over');$('spd').classList.remove('over')}
@@ -619,8 +622,9 @@ function ingest(v,dt,acc){
   disp=disp*.35+v*.65;
   if(disp<.45)disp=0; // ignore GPS jitter below ~1 mph
   if(acc==null||acc<=35){
-    if(disp>max)max=disp;
-    if(v>.45&&dt>0&&dt<10){dist+=v*dt;moving+=dt}
+    const rec=tripOn&&mode==='gps';
+    if(rec&&disp>max)max=disp;
+    if(v>.45&&dt>0&&dt<10){odo+=v*dt;if(rec){dist+=v*dt;moving+=dt}}
   }
   render();
 }
@@ -645,8 +649,8 @@ function onPos(p){
 }
 function onErr(e){
   if(e.code===1){
-    stop();
-    showMsg(T('denied'));
+    stopGps();
+    showMsg(T('denied'),true);
   }else if(e.code===2){setStatus(null,T('nosignal'))}
   else{setStatus(null,T('still'))}
 }
@@ -654,43 +658,51 @@ function onErr(e){
 async function keepAwake(){try{if('wakeLock' in navigator&&document.visibilityState==='visible'){wake=await navigator.wakeLock.request('screen')}}catch(e){wake=null}}
 function releaseWake(){try{if(wake)wake.release()}catch(e){}wake=null}
 
-function run(on){
-  const b=$('go');
-  if(on&&tick===null){runStart=performance.now();tick=setInterval(loop,500);keepAwake()}
-  if(!on&&tick!==null){elapsed=tripMs();clearInterval(tick);tick=null;releaseWake()}
-  b.textContent=on?T('stop'):T('start');b.classList.toggle('on',on);
-  const d=$('demo');d.classList.toggle('on',on&&mode==='demo');
-  d.textContent=on&&mode==='demo'?T('demostop'):T('demo');
+// Trip: recorded only while started from the Trip details panel. Speed and camera alerts don't depend on it.
+function setTrip(on){
+  if(on&&!tripOn){runStart=performance.now();tripOn=true}
+  if(!on&&tripOn){elapsed=tripMs();tripOn=false}
+  syncTrip();render();
 }
+function syncTrip(){
+  const b=$('go');b.textContent=tripOn?T('stop'):T('start');b.classList.toggle('on',tripOn);
+  $('trip').classList.toggle('rec',tripOn);
+}
+function syncDemo(){const d=$('demo');d.classList.toggle('on',mode==='demo');d.textContent=mode==='demo'?T('demostop'):T('demo')}
 function loop(){
-  $('time').textContent=fmt(tripMs());tripSum();
+  if(tripOn){$('time').textContent=fmt(tripMs());tripSum()}
   if(mode==='gps'&&lastFix&&performance.now()-lastFix>6000){setStatus(null,T('lost'));$('dot').className='dot bad'}
 }
 function resetNav(){last=null;lastFix=0;heading=null;headFrom=null;recent.clear();zoneOn=null;clearAlert();$('zone').hidden=true}
 
 function toTop(){try{window.scrollTo({top:0,behavior:'smooth'})}catch(e){window.scrollTo(0,0)}}
-function start(){
-  hideMsg();unlockAudio();toTop();
-  if(!('geolocation' in navigator)){showMsg(T('nogeo'));return}
-  if(!window.isSecureContext){showMsg(T('https'));return}
-  stop(true);
-  mode='gps';resetNav();
-  try{watchId=navigator.geolocation.watchPosition(onPos,onErr,{enableHighAccuracy:true,maximumAge:0,timeout:15000})}
-  catch(e){mode=null;showMsg(T('notallowed'));return}
-  run(true);setStatus(null,T('looking'));
-}
-function stop(quiet){
+// GPS runs from the moment the terms are accepted until the page closes; there's no Start/Stop for it.
+function startGps(){
+  hideMsg();
+  if(!('geolocation' in navigator)){showMsg(T('nogeo'));setStatus(null,T('gpsoff'));return}
+  if(!window.isSecureContext){showMsg(T('https'));setStatus(null,T('gpsoff'));return}
   if(watchId!=null){try{navigator.geolocation.clearWatch(watchId)}catch(e){}watchId=null}
-  if(demoT){clearInterval(demoT);demoT=null}
-  mode=null;run(false);disp=0;render();resetNav();
-  if(!quiet)setStatus(null,T('stopped'));
+  if(mode!=='demo'){mode='gps';resetNav()}
+  try{watchId=navigator.geolocation.watchPosition(p=>{if(mode==='gps')onPos(p)},onErr,{enableHighAccuracy:true,maximumAge:0,timeout:15000})}
+  catch(e){mode=null;showMsg(T('notallowed'),true);setStatus(null,T('gpsoff'));return}
+  if(!loopT)loopT=setInterval(loop,500);
+  keepAwake();
+  if(mode==='gps')setStatus(null,T('looking'));
+  syncDemo();
+}
+function stopGps(quiet){
+  if(watchId!=null){try{navigator.geolocation.clearWatch(watchId)}catch(e){}watchId=null}
+  if(mode==='gps'){mode=null;disp=0;render();resetNav();releaseWake()}
+  if(!quiet)setStatus(null,T('gpsoff'));
 }
 
 // Simulated drive west along Great Western Road, Glasgow, towards the fixed camera near Knightscliffe Avenue (30 mph).
 // Short on purpose: the alert appears after about 3 seconds at 35 mph (shown in red, over the limit), the car eases to
 // about 28 mph so the alert turns normal, passes the camera, and the run starts again about 40 seconds later.
 function startDemo(){
-  hideMsg();unlockAudio();toTop();stop(true);mode='demo';resetNav();run(true);setStatus();
+  hideMsg();unlockAudio();toTop();if(demoT){clearInterval(demoT);demoT=null}
+  mode='demo';disp=0;resetNav();setStatus();syncDemo();keepAwake();
+  if(!loopT)loopT=setInterval(loop,500);
   const cam=CAMS.find(c=>c[0].includes('Knightscliffe'))||[0,0,0,55.893512,-4.3337215],k=Math.cos(cam[3]*RAD)*111320;
   const ux=-.9083,uy=.4185,hd=(Math.atan2(ux,uy)/RAD+360)%360;
   const START=-520,END=40;
@@ -717,6 +729,13 @@ function startDemo(){
     onPos({coords:{latitude:la,longitude:lo,speed:v,accuracy:5,heading:h},timestamp:Date.now()});
   };
   step();demoT=setInterval(step,1000);
+}
+
+function stopDemo(){
+  if(demoT){clearInterval(demoT);demoT=null}
+  demoRoute=null;disp=0;resetNav();render();
+  if(watchId!=null){mode='gps';setStatus(null,T('looking'))}else{mode=null;setStatus(null,accepted?T('gpsoff'):'')}
+  syncDemo();
 }
 
 function setUnit(x){
@@ -747,11 +766,12 @@ function syncChips(){
 
 $('u-mph').addEventListener('click',()=>setUnit('mph'));
 $('u-kmh').addEventListener('click',()=>setUnit('kmh'));
-$('go').addEventListener('click',()=>{tick!==null?stop():start()});
-$('reset').addEventListener('click',()=>{max=0;dist=0;moving=0;elapsed=0;zoneD0=0;if(tick!==null)runStart=performance.now();render()});
+$('go').addEventListener('click',()=>setTrip(!tripOn));
+$('reset').addEventListener('click',()=>{max=0;dist=0;moving=0;elapsed=0;if(tripOn)runStart=performance.now();render()});
+$('retry').addEventListener('click',()=>{unlockAudio();startGps()});
 ['auto','on','off'].forEach(k=>$('n-'+k).addEventListener('click',()=>setNight(k)));
 setInterval(updateNight,60000);
-$('demo').addEventListener('click',()=>{mode==='demo'?stop():startDemo()});
+$('demo').addEventListener('click',()=>{mode==='demo'?stopDemo():startDemo()});
 document.querySelectorAll('.chips [data-p]').forEach(b=>b.addEventListener('click',()=>{
   const k=b.dataset.p;prefs[k]=!prefs[k];store.set('spd-prefs',JSON.stringify(prefs));syncChips();
   if(k==='sound'||k==='voice')unlockAudio();
@@ -764,8 +784,8 @@ function applyLang(){
   document.querySelectorAll('[data-t]').forEach(e=>{e.textContent=T(e.dataset.t)});
   document.querySelectorAll('[data-ta]').forEach(e=>e.setAttribute('aria-label',T(e.dataset.ta)));
   $('l-en').setAttribute('aria-pressed',String(lang==='en'));$('l-it').setAttribute('aria-pressed',String(lang==='it'));
-  run(tick!==null);
-  if(tick===null)setStatus(null,T('press'));
+  syncTrip();syncDemo();
+  if(!mode)setStatus(null,accepted?T('gpsoff'):'');
   syncDisclaimer();
   if(last)camCheck(last.lat,last.lon,disp);
 }
@@ -779,7 +799,7 @@ $('l-it').addEventListener('click',()=>setLang('it'));
 function syncDisclaimer(){$('dl-en').setAttribute('aria-pressed',String(lang==='en'));$('dl-it').setAttribute('aria-pressed',String(lang==='it'))}
 $('dl-en').addEventListener('click',()=>setLang('en'));
 $('dl-it').addEventListener('click',()=>setLang('it'));
-$('d-ok').addEventListener('click',()=>{$('disc').hidden=true;document.body.classList.remove('locked');try{$('go').focus({preventScroll:true})}catch(e){}});
+$('d-ok').addEventListener('click',()=>{$('disc').hidden=true;document.body.classList.remove('locked');accepted=true;unlockAudio();startGps()});
 $('disc').addEventListener('keydown',e=>{
   if(e.key!=='Tab')return;
   const f=[...$('disc').querySelectorAll('button,a[href]')],i=f.indexOf(document.activeElement);
@@ -787,7 +807,7 @@ $('disc').addEventListener('keydown',e=>{
 });
 document.body.classList.add('locked');
 // Coming back from the info page via the back button: pick up a language change made there
-addEventListener('pageshow',e=>{if(!e.persisted)return;updateNight();let sv=null;try{sv=localStorage.getItem('spd-lang')}catch(_){}if(L10N[sv]&&sv!==lang)setLang(sv)});
+addEventListener('pageshow',e=>{if(!e.persisted)return;updateNight();if(mode==='gps')startGps();let sv=null;try{sv=localStorage.getItem('spd-lang')}catch(_){}if(L10N[sv]&&sv!==lang)setLang(sv)});
 requestAnimationFrame(()=>{try{$('d-ok').focus({preventScroll:true})}catch(e){}});
 // Load each region, then rebuild the list in a fixed order (Scotland, rest of UK, Italy) so positions stay stable.
 [['uk','UK','data/cameras-uk.json'],['it','IT','data/cameras-it.json']].forEach(([k,code,url])=>{
