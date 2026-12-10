@@ -25,7 +25,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 200
+    timeout-minutes: 340
     steps:
       - uses: actions/checkout@v4
 
@@ -36,11 +36,12 @@ jobs:
       - name: Install tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq osmium-tool
+          sudo apt-get install -y -qq osmium-tool aria2
           pip install -q osmium
 
       # One step per region, so the run page shows progress and a stalled download can't hold up the rest.
-      # get: Geofabrik first, then openstreetmap.fr; gives up on a download slower than 300 KB/s for 2 minutes.
+      # get: Geofabrik first, then openstreetmap.fr. aria2c uses 4 connections and picks up where it stopped after a
+      # dropped connection; a download slower than 100 KB/s for a minute is restarted, up to 8 times.
       - name: Prepare download helper
         run: |
           mkdir -p work
@@ -52,10 +53,13 @@ jobs:
           cd "$(dirname "$0")"
           ROADS="w/highway=motorway,motorway_link,trunk,trunk_link,primary,primary_link,secondary,secondary_link,tertiary,tertiary_link,unclassified,residential,living_street,road"
           for url in "$@"; do
+            rm -f "$name.osm.pbf" "$name.osm.pbf.aria2"   # never resume one server's file from another
             for try in 1 2; do
               echo "Downloading $url (try $try)"
-              if curl -fSL --connect-timeout 30 --speed-limit 300000 --speed-time 120 --max-time 1800 -sS \
-                   -w "  %{size_download} bytes in %{time_total}s (%{speed_download} B/s)\n" -o "$name.osm.pbf" "$url"; then
+              t0=$(date +%s)
+              if aria2c -q -x 4 -s 4 --continue=true --max-tries=8 --retry-wait=20 --timeout=60 \
+                   --lowest-speed-limit=100K --allow-overwrite=true -o "$name.osm.pbf" "$url"; then
+                echo "  $(stat -c %s "$name.osm.pbf") bytes in $(( $(date +%s) - t0 ))s"
                 [ "$name" = ireland ] && exit 0   # Northern Ireland is cut out of it in the next step
                 osmium tags-filter "$name.osm.pbf" $ROADS -o "$name-roads.osm.pbf" --overwrite && rm -f "$name.osm.pbf" && ls -la "$name-roads.osm.pbf" && exit 0
               fi
@@ -71,11 +75,11 @@ jobs:
         run: work/get.sh wales https://download.geofabrik.de/europe/united-kingdom/wales-latest.osm.pbf http://download.openstreetmap.fr/extracts/europe/united_kingdom/wales-latest.osm.pbf
 
       - name: Scotland
-        timeout-minutes: 20
+        timeout-minutes: 30
         run: work/get.sh scotland https://download.geofabrik.de/europe/united-kingdom/scotland-latest.osm.pbf http://download.openstreetmap.fr/extracts/europe/united_kingdom/scotland-latest.osm.pbf
 
       - name: England
-        timeout-minutes: 45
+        timeout-minutes: 90
         run: work/get.sh england https://download.geofabrik.de/europe/united-kingdom/england-latest.osm.pbf http://download.openstreetmap.fr/extracts/europe/united_kingdom/england-latest.osm.pbf
 
       - name: Northern Ireland
@@ -90,7 +94,7 @@ jobs:
           rm -f ireland.osm.pbf ireland-roads.osm.pbf && ls -la nir-roads.osm.pbf
 
       - name: Italy
-        timeout-minutes: 45
+        timeout-minutes: 100
         run: work/get.sh italy https://download.geofabrik.de/europe/italy-latest.osm.pbf http://download.openstreetmap.fr/extracts/europe/italy-latest.osm.pbf
 
       - name: Build speed-limit squares
