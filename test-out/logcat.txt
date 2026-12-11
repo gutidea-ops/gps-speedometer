@@ -1,0 +1,20 @@
+--------- beginning of main
+12-11 11:37:07.813 E/chromium( 3038): [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/com.gutidea.gpsspeedometer/cache/WebView/Default/HTTP Cache/Code Cache/js: No such file or directory (2)
+12-11 11:37:07.813 E/chromium( 3038): [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-11 11:37:07.815 E/chromium( 3038): [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/com.gutidea.gpsspeedometer/cache/WebView/Default/HTTP Cache/Code Cache/wasm: No such file or directory (2)
+12-11 11:37:07.815 E/chromium( 3038): [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-11 11:37:14.543 I/GPSSpeedometer( 3038): location service started
+12-11 11:38:11.565 I/GPSSpeedometer( 3038): beep 2 x 880 Hz
+12-11 11:38:11.566 I/GPSSpeedometer( 3038): say [en-GB] Fixed speed camera ahead, 30 limit
+12-11 11:38:11.800 I/GPSSpeedometer( 3038): beep 3 x 1320 Hz
+12-11 11:39:01.881 I/GPSSpeedometer( 3038): beep 2 x 880 Hz
+12-11 11:39:01.881 I/GPSSpeedometer( 3038): say [en-GB] Fixed speed camera ahead, 30 limit
+12-11 11:39:02.113 I/GPSSpeedometer( 3038): beep 3 x 1320 Hz
+12-11 11:39:06.147 I/GPSSpeedometer( 3038): beep 3 x 1320 Hz
+12-11 11:39:10.152 I/GPSSpeedometer( 3038): beep 3 x 1320 Hz
+12-11 11:39:11.441 I/GPSSpeedometer( 3038): beep 2 x 880 Hz
+12-11 11:39:11.444 I/GPSSpeedometer( 3038): say [en-GB] Fixed speed camera ahead, 30 limit
+12-11 11:39:14.735 I/GPSSpeedometer( 3038): beep 3 x 1320 Hz
+12-11 11:39:18.756 I/GPSSpeedometer( 3038): beep 3 x 1320 Hz
+12-11 11:39:22.911 I/GPSSpeedometer( 3038): beep 3 x 1320 Hz
+12-11 11:39:39.926 I/GPSSpeedometer( 3038): beep 3 x 1320 Hz

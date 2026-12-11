@@ -1,0 +1,112 @@
+[
+ {
+  "check": "install",
+  "ok": true,
+  "detail": "Performing Streamed Install\nSuccess"
+ },
+ {
+  "check": "site loads in the app",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "page sees the app (window.AndroidApp)",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "location service running in the foreground after Accept",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "ongoing notification shown",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "emulator GPS feed works (moves with speed)",
+  "ok": true,
+  "detail": "using geofix; tried {'rmc': {'fixes': 4, 'moved': False, 'speed': False, 'last': {'lat': 39.237255, 'lon': -123.1500317, 'acc': 5, 'alt': 0, 'spd': 0, 'hd': None, 't': 1796989043124}}, 'gga+rmc': {'fixes': 4, 'moved': False, 'speed': False, 'last': {'lat': 39.237255, 'lon': -123.1500317, 'acc': 5, 'alt': 0, 'spd': 0, 'hd': None, 't': 1796989048126}}, 'geofix': {'fixes': 4, 'moved': True, 'speed': True, 'last': {'lat': 55.8980267, 'lon': -4.3376733, 'acc': 5, 'alt': 40, 'spd': 15.59, 'hd': 0, 't': 1796989053140}}}"
+ },
+ {
+  "check": "A: app on screen: speed from GPS",
+  "ok": true,
+  "detail": "['35', '35', '35', '35', '35', '35', '35', '35']"
+ },
+ {
+  "check": "A: app on screen: camera alert on screen",
+  "ok": true,
+  "detail": "after 39 fixes, Over the limit, slow down, page visible"
+ },
+ {
+  "check": "A: app on screen: warning spoken",
+  "ok": true,
+  "detail": "say [en-GB] Fixed speed camera ahead, 30 limit"
+ },
+ {
+  "check": "A: app on screen: beep played",
+  "ok": true,
+  "detail": "beep 3 x 1320 Hz"
+ },
+ {
+  "check": "app really in the background",
+  "ok": true,
+  "detail": "hidden"
+ },
+ {
+  "check": "B: app in the background (Home): speed from GPS",
+  "ok": true,
+  "detail": "['35', '35', '35', '35', '35', '35', '35', '35']"
+ },
+ {
+  "check": "B: app in the background (Home): camera alert on screen",
+  "ok": true,
+  "detail": "after 39 fixes, Over the limit, slow down, page hidden"
+ },
+ {
+  "check": "B: app in the background (Home): warning spoken",
+  "ok": true,
+  "detail": "say [en-GB] Fixed speed camera ahead, 30 limit"
+ },
+ {
+  "check": "B: app in the background (Home): beep played",
+  "ok": true,
+  "detail": "beep 3 x 1320 Hz"
+ },
+ {
+  "check": "location service still running in the background",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "C: during a phone call: speed from GPS",
+  "ok": true,
+  "detail": "['35', '35', '35', '35', '35', '35', '35', '35']"
+ },
+ {
+  "check": "C: during a phone call: camera alert on screen",
+  "ok": true,
+  "detail": "after 1 fixes, Over the limit, slow down, page hidden"
+ },
+ {
+  "check": "C: during a phone call: warning spoken",
+  "ok": true,
+  "detail": "say [en-GB] Fixed speed camera ahead, 30 limit"
+ },
+ {
+  "check": "C: during a phone call: beep played",
+  "ok": true,
+  "detail": "beep 3 x 1320 Hz"
+ },
+ {
+  "check": "back in the app: page alive and visible",
+  "ok": true,
+  "detail": "{'spd': '35', 'alert': False, 'atype': 'Over the limit, slow down', 'status': 'Next camera 1.0 mi', 'vis': 'visible'}"
+ },
+ {
+  "check": "no crash",
+  "ok": true,
+  "detail": ""
+ }
+]
