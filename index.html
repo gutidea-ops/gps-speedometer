@@ -166,28 +166,33 @@ main{max-width:1100px;margin:0 auto;padding:10px max(4vw,16px) 28px;display:grid
   </section>
 
   <style>
-  .trip{border:1px solid var(--line);border-radius:16px;background:var(--panel);overflow:hidden}
-  .trip summary{list-style:none;display:flex;align-items:center;gap:10px;min-height:50px;padding:0 14px;cursor:pointer;font-weight:600;font-size:16px;-webkit-user-select:none;user-select:none}
-  .trip summary::-webkit-details-marker{display:none}
-  .trip summary:focus-visible{outline:2px solid var(--ink);outline-offset:-3px;border-radius:16px}
-  .tsum{margin-left:auto;color:var(--dim);font-weight:500;font-size:17px;white-space:nowrap}
-  .trip[open] .tsum{display:none}
+  /* Trip details and Settings: two buttons on one row; each opens its panel full width below */
+  .folds{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .fold{display:flex;align-items:center;gap:8px;min-height:52px;padding:4px 12px 4px 14px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);font-weight:600;font-size:16px;line-height:1.15;text-align:left;-webkit-user-select:none;user-select:none}
+  .fold>span{flex:1}
+  @media (max-width:380px){.fold{gap:6px;padding:4px 8px 4px 11px;font-size:15px}}
+  .fold[aria-expanded=true]{border-color:#6b727c}
+  .fold:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+  .recdot{display:none;width:9px;height:9px;border-radius:50%;background:var(--red);flex:none} /* a trip is recording */
+  .fold.rec .recdot{display:block}
   .chev{width:20px;height:20px;flex:none;color:var(--dim);transition:transform .2s}
-  .trip[open] .chev{margin-left:auto;transform:rotate(180deg)}
-  .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border-top:1px solid var(--line)}
+  .fold[aria-expanded=true] .chev{transform:rotate(180deg)}
+  .trip{border:1px solid var(--line);border-radius:16px;background:var(--panel);overflow:hidden}
+  .trip[hidden]{display:none}
+  .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line)}
   .stat{background:var(--panel);padding:12px 14px}
   .stat b{display:block;font-size:clamp(24px,6.5vw,34px);font-weight:600;line-height:1.15;white-space:nowrap}
   .stat span{font-size:13px;color:var(--dim)}
   @media(max-width:560px),(orientation:landscape) and (max-height:560px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
   .tctl{display:grid;grid-template-columns:2fr 1fr;gap:10px;padding:12px;border-top:1px solid var(--line)}
   .tctl button{min-height:52px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-weight:600;font-size:17px}
-  .trip.rec .tsum::before{content:"";display:inline-block;width:9px;height:9px;margin-right:7px;border-radius:50%;background:var(--red);vertical-align:1px}
   #retry{display:block;margin-top:10px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid currentColor;background:none;color:inherit;font-weight:600}
   #retry[hidden]{display:none}
   #go{background:var(--ink);color:var(--bg);border-color:var(--ink);font-size:18px}
   #go.on{background:var(--red);border-color:var(--red);color:#fff}
   .msg{margin:0;padding:12px 14px;border-radius:12px;background:#2a1513;border:1px solid #5a2620;color:#ffd9d4;font-size:15px}
-  /* Settings: folds like Trip details; one row per setting, then the camera alert switches */
+  /* Settings: one row per setting, then the camera alert switches */
+  .trip>.srow:first-child{border-top:0}
   .srow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;padding:10px 14px;border-top:1px solid var(--line)}
   .olbl{font-size:16px}
   .srow .seg button{min-width:0;padding:0 14px;font-size:15px}
@@ -208,12 +213,11 @@ main{max-width:1100px;margin:0 auto;padding:10px max(4vw,16px) 28px;display:grid
   .note a{color:var(--ink)}
   </style>
   <div class="side">
-    <details class="trip" id="trip" open>
-      <summary>
-        <span data-t="trip">Trip details</span>
-        <span class="tsum num" id="tsum"></span>
-        <svg class="chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 7.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </summary>
+    <div class="folds">
+      <button class="fold" id="trip-b" aria-expanded="true" aria-controls="trip"><span data-t="trip">Trip details</span><i class="recdot" aria-hidden="true"></i><svg class="chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 7.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button class="fold" id="sets-b" aria-expanded="false" aria-controls="sets"><span data-t="sets">Settings</span><svg class="chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 7.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+    <section class="trip" id="trip" aria-labelledby="trip-b">
       <div class="stats">
         <div class="stat"><span data-t="top">Top speed</span><b class="num" id="max">0</b></div>
         <div class="stat"><span data-t="avg">Average</span><b class="num" id="avg">0</b></div>
@@ -224,14 +228,9 @@ main{max-width:1100px;margin:0 auto;padding:10px max(4vw,16px) 28px;display:grid
         <button id="go">Start</button>
         <button id="reset" data-t="reset">Reset</button>
       </div>
-    </details>
+    </section>
     <p class="msg" id="msg" role="alert" hidden><span id="msgt"></span><button id="retry" hidden data-t="retry">Try again</button></p>
-    <details class="trip" id="sets">
-      <summary>
-        <span data-t="sets">Settings</span>
-        <span class="tsum" id="ssum"></span>
-        <svg class="chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 7.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </summary>
+    <section class="trip" id="sets" aria-labelledby="sets-b" hidden>
       <div class="srow">
         <span class="olbl" id="unit-l" data-t="units_h">Units</span>
         <div class="seg" role="group" aria-labelledby="unit-l">
@@ -265,7 +264,7 @@ main{max-width:1100px;margin:0 auto;padding:10px max(4vw,16px) 28px;display:grid
           <button data-p="dormant" aria-pressed="false" data-t="c_dormant">Dormant sites</button>
         </div>
       </div>
-    </details>
+    </section>
     <button class="demo" id="demo">Try a simulated drive</button>
     <a class="info" href="info.html"><span data-t="infolink">Information, camera data and terms</span><span aria-hidden="true">›</span></a>
     <p class="note" data-t="foot">Speed comes from your phone's GPS and can trail the car's speedo by a second. The screen stays awake while it runs. Mount the phone before you drive.</p>
@@ -464,9 +463,7 @@ function render(){
   const dd=dist/u.d;
   $('dist').innerHTML=dd.toFixed(dd<100?2:1)+`<small>${u.dl}</small>`;
   $('time').textContent=fmt(tripMs());
-  tripSum();
 }
-function tripSum(){const u=UNITS[unit],dd=dist/u.d;$('tsum').textContent=`${dd.toFixed(dd<100?2:1)} ${u.dl} · ${fmt(tripMs())}`}
 
 function setStatus(acc,txt){
   const dot=$('dot'),s=$('stxt');
@@ -842,11 +839,11 @@ function setTrip(on){
 }
 function syncTrip(){
   const b=$('go');b.textContent=tripOn?T('stop'):T('start');b.classList.toggle('on',tripOn);
-  $('trip').classList.toggle('rec',tripOn);
+  $('trip-b').classList.toggle('rec',tripOn); // red dot on the Trip details button
 }
 function syncDemo(){const d=$('demo');d.classList.toggle('on',mode==='demo');d.textContent=mode==='demo'?T('demostop'):T('demo')}
 function loop(){
-  if(tripOn){$('time').textContent=fmt(tripMs());tripSum()}
+  if(tripOn)$('time').textContent=fmt(tripMs());
   if(mode==='gps'&&lastFix&&performance.now()-lastFix>6000){setStatus(null,T('lost'));$('dot').className='dot bad'}
 }
 function resetNav(){last=null;lastFix=0;heading=null;headFrom=null;recent.clear();zoneOn=null;clearAlert();$('zone').hidden=true;limReset()}
@@ -918,7 +915,6 @@ function setUnit(x){
   unit=x;store.set('spd-unit',x);
   $('u-mph').setAttribute('aria-pressed',String(x==='mph'));
   $('u-kmh').setAttribute('aria-pressed',String(x==='kmh'));
-  $('ssum').textContent=x==='kmh'?'km/h':'mph'; // shown on the folded Settings bar
   drawDial();render();limShow(lim.r);
   if(last)camCheck(last.lat,last.lon,disp);
 }
@@ -1018,12 +1014,12 @@ syncChips();
 if(!store.get('spd-unit')&&lang==='it')unit='kmh'; // first visit in Italian: km/h
 setUnit(unit);
 try{localStorage.removeItem('spd-hud')}catch(e){}
-// Trip details open or folded, as last left
-if(store.get('spd-trip')==='0')$('trip').open=false;
-$('trip').addEventListener('toggle',()=>store.set('spd-trip',$('trip').open?'1':'0')); // setting left over from the removed HUD mode
-// Settings folded unless left open
-if(store.get('spd-sets')==='1')$('sets').open=true;
-$('sets').addEventListener('toggle',()=>store.set('spd-sets',$('sets').open?'1':'0'));
+// Trip details (open at first) and Settings (closed at first): each button opens or folds its panel, as last left
+for(const [b,p,k,def] of [['trip-b','trip','spd-trip','1'],['sets-b','sets','spd-sets','0']]){
+  const show=o=>{$(p).hidden=!o;$(b).setAttribute('aria-expanded',String(o))};
+  show((store.get(k)||def)==='1');
+  $(b).addEventListener('click',()=>{const o=$(p).hidden;show(o);store.set(k,o?'1':'0')});
+}
 updateNight();
 applyLang();
 }
