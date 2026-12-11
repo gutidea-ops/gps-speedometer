@@ -44,7 +44,7 @@ Output: `data/paths-sc.json`, `data/paths-uk.json`, `data/paths-it.json`, keyed 
 
 ## Screen layout
 
-- **Top**: the speed-limit sign on the left (see below) and the current time on the right (24-hour, in the language's own format). While a camera alert is up, this row is hidden (`body.alerting`) and the alert card takes its place, so only the alert and the speed show.
+- **Top**: the speed-limit sign on the left (see below) and the current time on the right (24-hour, in the language's own format). The row is a fixed-height slot (84 px): while a camera alert is up, the sign and clock are hidden (`body.alerting`) and the alert card fills exactly the same slot, so the dial never moves. Alert titles are kept to two lines and the camera name to one, so every alert fits.
 - **Middle**: the speed dial with GPS status.
 - **Trip details** (folds): top speed, average, distance, trip time, with Start/Stop and Reset for the trip.
 - **Settings** (folds, closed at first; the folded bar shows the unit): Units (mph / km/h), Night mode (Auto / On / Off), Language (English / Italiano), and the speed camera alert switches (Alerts, Beep, Voice, Mobile van sites, Dormant sites). Open or closed is remembered (`spd-sets`).
