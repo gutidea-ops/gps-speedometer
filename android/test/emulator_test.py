@@ -109,14 +109,21 @@ def nmea(body):
     return f"${body}*{cs:02X}"
 
 
+FEED = {"mode": "rmc"}  # chosen by calibrate(): how the emulator takes positions with speed and course
+
+
 def fix(lat, lon, course, knots=30.3):
+    if FEED["mode"] == "geofix":
+        adb("emu", "geo", "fix", f"{lon:.6f}", f"{lat:.6f}", "40", "10", f"{knots:.1f}")
+        return
     t = time.gmtime()
     hms, dmy = time.strftime("%H%M%S", t), time.strftime("%d%m%y", t)
     la, lo = abs(lat), abs(lon)
     lat_s = f"{int(la):02d}{(la - int(la)) * 60:07.4f}"
     lon_s = f"{int(lo):03d}{(lo - int(lo)) * 60:07.4f}"
     ns, ew = ("N" if lat >= 0 else "S"), ("E" if lon >= 0 else "W")
-    adb("emu", "geo", "nmea", nmea(f"GPGGA,{hms}.00,{lat_s},{ns},{lon_s},{ew},1,10,0.8,40.0,M,0.0,M,,"))
+    if FEED["mode"] == "gga+rmc":
+        adb("emu", "geo", "nmea", nmea(f"GPGGA,{hms}.00,{lat_s},{ns},{lon_s},{ew},1,10,0.8,40.0,M,0.0,M,,"))
     adb("emu", "geo", "nmea", nmea(f"GPRMC,{hms}.00,A,{lat_s},{ns},{lon_s},{ew},{knots:.1f},{course:.1f},{dmy},,,A"))
 
 
@@ -179,6 +186,8 @@ def drive(page, label, key, shot_name):
         if st.get("alert") and seen is None:
             seen = (i, st)
             shot(shot_name)
+    got = page.js("__fixes.slice(-3)")
+    print("  last fixes the page got:", got, flush=True)
     new = log_since(mark)
     says = [l for l in new if " say " in l]
     beeps = [l for l in new if " beep " in l]
@@ -188,6 +197,33 @@ def drive(page, label, key, shot_name):
     check(f"{label}: warning spoken", bool(says), says[-1].split(": ", 1)[-1] if says else "")
     check(f"{label}: beep played", bool(beeps), beeps[-1].split(": ", 1)[-1] if beeps else "")
     return seen
+
+
+RECORD = """(function(){if(window.__fixes)return;const o=window.__androidLoc;window.__fixes=[];
+ window.__androidLoc=p=>{__fixes.push(p);if(__fixes.length>500)__fixes.shift();if(o)o(p)}})()"""
+
+
+def calibrate(page):
+    """Try each way of sending positions; keep the first that moves with a speed (else one that moves)."""
+    pts = approach(CAMERAS[0][1])[:4]
+    found = {}
+    for mode in ("rmc", "gga+rmc", "geofix"):
+        FEED["mode"] = mode
+        page.js("__fixes.length=0")
+        for la, lo, h in pts:
+            fix(la, lo, h)
+            time.sleep(1.2)
+        got = page.js("__fixes.slice()") or []
+        moved = len({(round(f["lat"], 5), round(f["lon"], 5)) for f in got}) >= 3
+        speed = any((f.get("spd") or 0) > 5 for f in got)
+        found[mode] = {"fixes": len(got), "moved": moved, "speed": speed, "last": got[-1] if got else None}
+        if moved and speed:
+            break
+    pick = next((m for m, r in found.items() if r["moved"] and r["speed"]), None) or \
+        next((m for m, r in found.items() if r["moved"]), "rmc")
+    FEED["mode"] = pick
+    check("emulator GPS feed works (moves" + (" with speed)" if found[pick]["speed"] else ", no speed)"),
+          found[pick]["moved"], f"using {pick}; tried {found}")
 
 
 def service_running():
@@ -214,11 +250,13 @@ def main():
     check("site loads in the app", ok)
     check("page sees the app (window.AndroidApp)", page.js("!!window.AndroidApp"))
     shot("1-opened")
+    page.js(RECORD)
     page.js("document.getElementById('d-ok').click()")
     time.sleep(4)
     check("location service running in the foreground after Accept", service_running())
     notif = adb("shell", "dumpsys", "notification", "--noredact").stdout
     check("ongoing notification shown", PKG in notif and "driving" in notif)
+    calibrate(page)
 
     drive(page, CAMERAS[0][0], CAMERAS[0][1], "2-alert-on-screen")
 
