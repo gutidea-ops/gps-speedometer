@@ -79,6 +79,8 @@ small{font-size:.5em;color:var(--dim);font-weight:500;margin-left:.25em}
 html.night .rsign{background:#bdb6a8;border-color:#b3261e}
 html.night .rsign.unk{color:#6f6a60}
 html.night .rsign.over{background:#3a0d09;color:#ffd0c8;border-color:#e0392b}
+.alerting .top{display:none} /* while a camera alert is up, only the alert and the speed are shown */
+.alerting main{padding-top:14px}
 .clock{font-size:30px;font-weight:600;line-height:1;color:var(--ink);white-space:nowrap}
 .seg{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px}
 .seg button{border:0;background:none;min-width:68px;min-height:44px;border-radius:999px;font-weight:600;font-size:17px;color:var(--dim)}
@@ -609,7 +611,7 @@ function camCheck(lat,lon,v){
     active={i:b.i,c};
     if(isNew&&!recent.has(b.i)){recent.set(b.i,now);beep(2,880);say(`${T('say')[c[5]]}${sayLim(c)}`)}
     const over=overLimit(c);
-    $('alert').hidden=false;
+    $('alert').hidden=false;document.body.classList.add('alerting'); // the header (limit sign, clock) steps aside
     $('alert').classList.toggle('over',over);
     $('asign').className='sign'+(c[6]==='NSL'?' nsl':'');
     $('asign').textContent=typeof c[6]==='number'?c[6]:'';
@@ -635,7 +637,7 @@ function camCheck(lat,lon,v){
     $('zavg').textContent=dt>5?`${Math.round((odo-zoneD0)/dt*u.k)} ${u.name}`:'–';
   }
 }
-function clearAlert(){active=null;$('alert').hidden=true;$('alert').classList.remove('over');$('spd').classList.remove('over')}
+function clearAlert(){active=null;$('alert').hidden=true;document.body.classList.remove('alerting');$('alert').classList.remove('over');$('spd').classList.remove('over')}
 
 // ---- Speed limit of the road you're on (sign in the header) ----
 // A map of every road in the UK and Italy with its limit, built weekly from OpenStreetMap by scripts/build_limits.py and
