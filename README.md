@@ -30,7 +30,7 @@ Italian cameras come from OpenStreetMap (`data/cameras-it.json`): autovelox, Tut
 
 ## Language
 
-The English / Italiano switch changes the interface and the spoken warnings. Alerts work for the UK and Italy whichever language you pick, and units stay as you set them at the top (the first visit in Italian starts in km/h).
+The English / Italiano switch changes the interface and the spoken warnings. Alerts work for the UK and Italy whichever language you pick, and units stay as you set them in Settings (the first visit in Italian starts in km/h).
 
 ## Install on a phone
 
@@ -41,6 +41,14 @@ The site is an installable web app (`manifest.webmanifest`, icons in `icons/`). 
 `scripts/build_paths.py` (workflow "Build road shapes for camera alerts", four times a day at 02:41, 08:41, 14:41 and 20:41 UTC, and after each camera refresh) fetches, from OpenStreetMap, the road leading up to each camera and follows it back against the traffic: 650 m where the limit is under 60 km/h, 900 m up to 99 km/h, 1,700 m above (750 m if unknown), in each direction traffic can come from. At junctions it keeps to the same road (same way, ref or name) or the straightest way on, and within 250 m of the camera it also follows side roads joining at any angle (up to 4 ways in per direction). Where OpenStreetMap clearly says which traffic a camera checks (`direction=forward/backward` on a camera node in the road, or an enforcement relation's `from` point), only that way in is kept; otherwise all are kept, so no warning is lost.
 
 Output: `data/paths-sc.json`, `data/paths-uk.json`, `data/paths-it.json`, keyed by the camera's coordinates to 5 decimals, polylines in Google's encoding. Each run works for up to 100 minutes and carries on next time; after the first full pass only new cameras are fetched, and shapes older than 180 days (or built with older rules) are rebuilt a few at a time.
+
+## Screen layout
+
+- **Top**: the speed-limit sign on the left (see below) and the current time on the right (24-hour, in the language's own format).
+- **Middle**: the speed dial with GPS status.
+- **Trip details** (folds): top speed, average, distance, trip time, with Start/Stop and Reset for the trip.
+- **Settings** (folds, closed at first; the folded bar shows the unit): Units (mph / km/h), Night mode (Auto / On / Off), Language (English / Italiano), and the speed camera alert switches (Alerts, Beep, Voice, Mobile van sites, Dormant sites). Open or closed is remembered (`spd-sets`).
+- Below: "Try a simulated drive", the link to the information page and a short note.
 
 ## Speed-limit sign
 
@@ -53,7 +61,7 @@ The top of the screen shows a road sign with the limit of the road you're on, in
 
 ## Night mode
 
-Night mode (Auto / On / Off, under the camera settings) turns the background black and dims the text to a warm tone, so the screen doesn't dazzle at night. Big bright fills go: the Start button and the pop-up button become outlined, and the speed limit sign is dimmed. The speeding alert becomes a deep red pulse with a bright red border instead of a full red flash.
+Night mode (Auto / On / Off, in Settings) turns the background black and dims the text to a warm tone, so the screen doesn't dazzle at night. Big bright fills go: the Start button and the pop-up button become outlined, and the speed limit sign is dimmed. The speeding alert becomes a deep red pulse with a bright red border instead of a full red flash.
 
 Auto works out the sun's height on the phone from the last GPS position and the time, and switches at sunset and sunrise. Before the first GPS fix it uses a rough position from the phone's time zone. It's decided before the page draws, so there's no bright flash on opening. The info page follows the app's setting. A web page can't change the phone's screen brightness, so the phone's own auto-brightness still matters.
 

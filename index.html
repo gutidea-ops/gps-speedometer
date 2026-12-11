@@ -79,16 +79,14 @@ small{font-size:.5em;color:var(--dim);font-weight:500;margin-left:.25em}
 html.night .rsign{background:#bdb6a8;border-color:#b3261e}
 html.night .rsign.unk{color:#6f6a60}
 html.night .rsign.over{background:#3a0d09;color:#ffd0c8;border-color:#e0392b}
+.clock{font-size:30px;font-weight:600;line-height:1;color:var(--ink);white-space:nowrap}
 .seg{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px}
 .seg button{border:0;background:none;min-width:68px;min-height:44px;border-radius:999px;font-weight:600;font-size:17px;color:var(--dim)}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 </style>
 <header class="top">
   <h1><span class="vh" id="ttl" data-t="title">Speedometer</span><span class="rsign num unk" id="rsign" role="img" aria-label="Speed limit not known">––</span><span class="runit" id="runit" hidden></span></h1>
-  <div class="seg" role="group" aria-label="Speed units" data-ta="units">
-    <button id="u-mph" aria-pressed="true">mph</button>
-    <button id="u-kmh" aria-pressed="false">km/h</button>
-  </div>
+  <time class="clock num" id="clock" data-ta="clock">--:--</time>
 </header>
 
 <style>
@@ -184,25 +182,23 @@ main{max-width:1100px;margin:0 auto;padding:10px max(4vw,16px) 28px;display:grid
   #go{background:var(--ink);color:var(--bg);border-color:var(--ink);font-size:18px}
   #go.on{background:var(--red);border-color:var(--red);color:#fff}
   .msg{margin:0;padding:12px 14px;border-radius:12px;background:#2a1513;border:1px solid #5a2620;color:#ffd9d4;font-size:15px}
-  .cams{border-top:1px solid var(--line);padding-top:14px}
-  .cams h2{font-size:17px;font-weight:600;margin:0 0 10px}
-  .opts{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px 10px}
-  .opt{display:grid;gap:6px;justify-items:start}
-  .opt:last-child{justify-items:end}
-  .olbl{font-size:14px;color:var(--dim)}
-  .opts .seg button{min-width:0;padding:0 12px;font-size:15px}
-  @media (max-width:380px){.opts .seg button{padding:0 9px}}
-  @media (max-width:340px){.opts{gap:12px 6px}.opts .seg button{padding:0 7px;font-size:14px}}
-  .note.otip{margin:8px 0 20px}
-  .info{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:14px;min-height:52px;padding:0 18px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);text-decoration:none;font-weight:600}
+  /* Settings: folds like Trip details; one row per setting, then the camera alert switches */
+  .srow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;padding:10px 14px;border-top:1px solid var(--line)}
+  .olbl{font-size:16px}
+  .srow .seg button{min-width:0;padding:0 14px;font-size:15px}
+  .srow .note{flex-basis:100%;margin:0}
+  @media (max-width:360px){.srow .seg button{padding:0 10px}}
+  .sgrp{padding:12px 14px 14px;border-top:1px solid var(--line)}
+  .sgrp h2{font-size:16px;font-weight:600;margin:0 0 10px}
+  button.demo{width:100%;min-height:52px;border-radius:14px;border:1px dashed #6b727c;background:none;color:var(--ink);font-weight:600;font-size:16px}
+  button.demo.on{color:var(--warn);border-color:var(--warn)}
+  .info{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:52px;padding:0 18px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);text-decoration:none;font-weight:600}
   .info span:last-child{font-size:24px;color:var(--dim)}
   .info:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
   .chips{display:flex;flex-wrap:wrap;gap:8px}
   .chips button{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--dim);font-size:15px}
   .chips button[aria-pressed=true]{background:#22272e;color:var(--ink);border-color:#6b727c}
   .chips button[aria-pressed=true]::before{content:"✓ "}
-  .chips .demo{border-style:dashed}
-  .chips .demo.on{color:var(--warn);border-color:var(--warn)}
   .note{margin:10px 0 0;font-size:13px;color:var(--dim)}
   .note a{color:var(--ink)}
   </style>
@@ -225,37 +221,49 @@ main{max-width:1100px;margin:0 auto;padding:10px max(4vw,16px) 28px;display:grid
       </div>
     </details>
     <p class="msg" id="msg" role="alert" hidden><span id="msgt"></span><button id="retry" hidden data-t="retry">Try again</button></p>
-    <section class="cams" aria-label="Camera alerts">
-      <div class="opts">
-        <div class="opt">
-          <span class="olbl" id="night-l" data-t="night_h">Night mode</span>
-          <div class="seg" role="group" aria-labelledby="night-l">
-            <button id="n-auto" aria-pressed="true" data-t="n_auto">Auto</button>
-            <button id="n-on" aria-pressed="false" data-t="n_on">On</button>
-            <button id="n-off" aria-pressed="false" data-t="n_off">Off</button>
-          </div>
-        </div>
-        <div class="opt">
-          <span class="olbl" id="lang-l" data-t="lang_h">Language</span>
-          <div class="lang seg" role="group" aria-labelledby="lang-l">
-            <button id="l-en" aria-pressed="true" lang="en">English</button>
-            <button id="l-it" aria-pressed="false" lang="it">Italiano</button>
-          </div>
+    <details class="trip" id="sets">
+      <summary>
+        <span data-t="sets">Settings</span>
+        <span class="tsum" id="ssum"></span>
+        <svg class="chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 7.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </summary>
+      <div class="srow">
+        <span class="olbl" id="unit-l" data-t="units_h">Units</span>
+        <div class="seg" role="group" aria-labelledby="unit-l">
+          <button id="u-mph" aria-pressed="true">mph</button>
+          <button id="u-kmh" aria-pressed="false">km/h</button>
         </div>
       </div>
-      <p class="note otip" data-t="night_tip">Auto switches to night mode at sunset and back at sunrise where you are.</p>
-      <h2 data-t="alerts_h">Speed camera alerts</h2>
-      <div class="chips">
-        <button data-p="alerts" aria-pressed="true" data-t="c_alerts">Alerts</button>
-        <button data-p="sound" aria-pressed="true" data-t="c_beep">Beep</button>
-        <button data-p="voice" aria-pressed="true" data-t="c_voice">Voice</button>
-        <button data-p="mobile" aria-pressed="true" data-t="c_mobile">Mobile van sites</button>
-        <button data-p="dormant" aria-pressed="false" data-t="c_dormant">Dormant sites</button>
-        <button class="demo" id="demo">Try a simulated drive</button>
+      <div class="srow">
+        <span class="olbl" id="night-l" data-t="night_h">Night mode</span>
+        <div class="seg" role="group" aria-labelledby="night-l">
+          <button id="n-auto" aria-pressed="true" data-t="n_auto">Auto</button>
+          <button id="n-on" aria-pressed="false" data-t="n_on">On</button>
+          <button id="n-off" aria-pressed="false" data-t="n_off">Off</button>
+        </div>
+        <p class="note" data-t="night_tip">Auto switches to night mode at sunset and back at sunrise where you are.</p>
       </div>
-      <a class="info" href="info.html"><span data-t="infolink">Information, camera data and terms</span><span aria-hidden="true">›</span></a>
-      <p class="note" data-t="foot">Speed comes from your phone's GPS and can trail the car's speedo by a second. The screen stays awake while it runs. Mount the phone before you drive.</p>
-    </section>
+      <div class="srow">
+        <span class="olbl" id="lang-l" data-t="lang_h">Language</span>
+        <div class="lang seg" role="group" aria-labelledby="lang-l">
+          <button id="l-en" aria-pressed="true" lang="en">English</button>
+          <button id="l-it" aria-pressed="false" lang="it">Italiano</button>
+        </div>
+      </div>
+      <div class="sgrp">
+        <h2 data-t="alerts_h">Speed camera alerts</h2>
+        <div class="chips">
+          <button data-p="alerts" aria-pressed="true" data-t="c_alerts">Alerts</button>
+          <button data-p="sound" aria-pressed="true" data-t="c_beep">Beep</button>
+          <button data-p="voice" aria-pressed="true" data-t="c_voice">Voice</button>
+          <button data-p="mobile" aria-pressed="true" data-t="c_mobile">Mobile van sites</button>
+          <button data-p="dormant" aria-pressed="false" data-t="c_dormant">Dormant sites</button>
+        </div>
+      </div>
+    </details>
+    <button class="demo" id="demo">Try a simulated drive</button>
+    <a class="info" href="info.html"><span data-t="infolink">Information, camera data and terms</span><span aria-hidden="true">›</span></a>
+    <p class="note" data-t="foot">Speed comes from your phone's GPS and can trail the car's speedo by a second. The screen stays awake while it runs. Mount the phone before you drive.</p>
   </div>
 </main>
 
@@ -343,7 +351,7 @@ const ZONES=[
 const TYPE={F:1,M:1,R:1,D:1,A:1};
 // Interface text in English and Italian.
 const L10N={
-  en:{title:'Speedometer',doc:'GPS Speedometer',units:'Speed units',langaria:'Language',zone:'Average speed zone',youravg:'Your average',
+  en:{title:'Speedometer',doc:'GPS Speedometer',units:'Speed units',sets:'Settings',units_h:'Units',clock:'Time',langaria:'Language',zone:'Average speed zone',youravg:'Your average',
     press:'Press Start to begin',top:'Top speed',avg:'Average',dist:'Distance',time:'Trip time',start:'Start',stop:'Stop',reset:'Reset',
     alerts_h:'Speed camera alerts',c_alerts:'Alerts',c_beep:'Beep',c_voice:'Voice',
     c_mobile:'Mobile van sites',infolink:'Information, camera data and terms',trip:'Trip details',night_h:'Night mode',n_auto:'Auto',n_on:'On',n_off:'Off',lang_h:'Language',
@@ -362,7 +370,7 @@ const L10N={
     sayzone:n=>`Average speed zone, ${n.replace('–','to')}`,sayNsl:', national speed limit',sayMph:l=>`, ${l} limit`,sayKmh:l=>`, ${l} kilometre an hour limit`,
     src:{O:'OpenStreetMap',S:'Surrey County Council',L:'Leeds City Council',T:'TfL 2019 list'},voice:'en-GB',locale:'en-GB',
     limaria:(n,u,e)=>`Speed limit ${n} ${u}${e?', estimated from the type of road':''}`,limunk:'Speed limit not known'},
-  it:{title:'Tachimetro',doc:'Tachimetro GPS',units:'Unità di velocità',langaria:'Lingua',zone:'Zona a velocità media',youravg:'La tua media',
+  it:{title:'Tachimetro',doc:'Tachimetro GPS',units:'Unità di velocità',sets:'Impostazioni',units_h:'Unità',clock:'Ora',langaria:'Lingua',zone:'Zona a velocità media',youravg:'La tua media',
     press:'Premi Avvia per iniziare',top:'Velocità max',avg:'Media',dist:'Distanza',time:'Tempo di viaggio',start:'Avvia',stop:'Ferma',reset:'Azzera',
     alerts_h:'Avvisi autovelox',c_alerts:'Avvisi',c_beep:'Bip',c_voice:'Voce',
     c_mobile:'Postazioni mobili',infolink:'Informazioni, dati autovelox e termini',trip:'Dettagli viaggio',night_h:'Modalità notte',n_auto:'Auto',n_on:'Sì',n_off:'No',lang_h:'Lingua',
@@ -905,6 +913,7 @@ function setUnit(x){
   unit=x;store.set('spd-unit',x);
   $('u-mph').setAttribute('aria-pressed',String(x==='mph'));
   $('u-kmh').setAttribute('aria-pressed',String(x==='kmh'));
+  $('ssum').textContent=x==='kmh'?'km/h':'mph'; // shown on the folded Settings bar
   drawDial();render();limShow(lim.r);
   if(last)camCheck(last.lat,last.lon,disp);
 }
@@ -942,6 +951,15 @@ document.querySelectorAll('.chips [data-p]').forEach(b=>b.addEventListener('clic
 }));
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&mode)keepAwake()});
 
+// Clock in the header, in the language's own format; set again on the minute and when the app comes back to the front
+let clockT=null;
+function tick(){
+  const d=new Date(),c=$('clock');
+  c.textContent=d.toLocaleTimeString(T('locale'),{hour:'2-digit',minute:'2-digit'});
+  c.setAttribute('datetime',d.toTimeString().slice(0,5));
+  clearTimeout(clockT);clockT=setTimeout(tick,60000-(d.getSeconds()*1000+d.getMilliseconds())+30);
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')tick()});
 function applyLang(){
   document.documentElement.lang=lang;document.title=T('doc');
   document.querySelectorAll('[data-t]').forEach(e=>{e.textContent=T(e.dataset.t)});
@@ -949,7 +967,7 @@ function applyLang(){
   $('l-en').setAttribute('aria-pressed',String(lang==='en'));$('l-it').setAttribute('aria-pressed',String(lang==='it'));
   syncTrip();syncDemo();
   if(!mode)setStatus(null,accepted?T('gpsoff'):'');
-  syncDisclaimer();limShow(lim.r);
+  syncDisclaimer();limShow(lim.r);tick();
   if(last)camCheck(last.lat,last.lon,disp);
 }
 function setLang(l){
@@ -998,6 +1016,9 @@ try{localStorage.removeItem('spd-hud')}catch(e){}
 // Trip details open or folded, as last left
 if(store.get('spd-trip')==='0')$('trip').open=false;
 $('trip').addEventListener('toggle',()=>store.set('spd-trip',$('trip').open?'1':'0')); // setting left over from the removed HUD mode
+// Settings folded unless left open
+if(store.get('spd-sets')==='1')$('sets').open=true;
+$('sets').addEventListener('toggle',()=>store.set('spd-sets',$('sets').open?'1':'0'));
 updateNight();
 applyLang();
 }
