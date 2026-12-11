@@ -15,6 +15,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
 import android.os.Looper;
+import android.util.Log;
 
 import java.util.function.Consumer;
 
@@ -51,6 +52,7 @@ public class LocationService extends Service implements LocationListener {
         if (Build.VERSION.SDK_INT >= 29) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
         else startForeground(1, n);
         if (lm == null) {
+            Log.i(Sounds.TAG, "location service started");
             lm = getSystemService(LocationManager.class);
             try {
                 lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, this, Looper.getMainLooper());
@@ -108,6 +110,7 @@ public class LocationService extends Service implements LocationListener {
 
     @Override
     public void onDestroy() {
+        Log.i(Sounds.TAG, "location service stopped");
         if (lm != null) lm.removeUpdates(this);
         lm = null;
         stopForeground(STOP_FOREGROUND_REMOVE);

@@ -1,7 +1,8 @@
 name: Build Android app
 
-# Builds the Android app (a Trusted Web Activity around the live site) WITHOUT signing it, aligns it,
-# and puts it on the android-build branch (one commit, replaced each time). It's signed outside
+# Builds the native Android app WITHOUT signing it, aligns it, tests a debug build on an Android emulator
+# (alerts with the app on screen, in the background and during a phone call: android/test/emulator_test.py),
+# and puts the unsigned APK and the test results on the android-build branch (one commit, replaced each time). It's signed outside
 # GitHub with the owner's private key (never stored in this public repo, see scripts/sign_apk.py),
 # then committed as download/gps-speedometer.apk, which "Check Android app signature" verifies.
 on:
@@ -18,7 +19,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -31,10 +32,10 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
-      - name: Build unsigned release APK
+      - name: Build unsigned release APK and a debug APK for the test
         env:
           VERSION_CODE: ${{ github.run_number }}
-        run: gradle -p android assembleRelease --no-daemon --stacktrace
+        run: gradle -p android assembleRelease assembleDebug --no-daemon --stacktrace
 
       - name: Align and check
         run: |
@@ -46,6 +47,33 @@ jobs:
           echo "${{ github.run_number }}" > out/VERSION
           ls -la out
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          pip install -q websocket-client
+
+      - name: Test on an Android emulator (on screen, in the background, during a call)
+        id: emu
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          script: python3 android/test/emulator_test.py android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Keep the test results
+        if: always()
+        run: cp -r test-out out/ 2>/dev/null || true
+
       - name: Publish on the android-build branch
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -55,5 +83,9 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -q -m "Unsigned Android app, build ${{ github.run_number }}"
+          git commit -q -m "Unsigned Android app, build ${{ github.run_number }} (emulator test: ${{ steps.emu.outcome }})"
           git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" android-build
+
+      - name: Fail if the emulator test failed
+        if: steps.emu.outcome != 'success'
+        run: exit 1

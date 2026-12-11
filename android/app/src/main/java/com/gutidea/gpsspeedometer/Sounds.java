@@ -8,6 +8,7 @@ import android.media.AudioManager;
 import android.media.AudioTrack;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
+import android.util.Log;
 
 import java.util.Locale;
 
@@ -18,6 +19,7 @@ import java.util.Locale;
  */
 class Sounds implements TextToSpeech.OnInitListener {
     private static final int RATE = 22050;
+    static final String TAG = "GPSSpeedometer";
     private final AudioManager am;
     private final AudioAttributes speech = new AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
@@ -59,6 +61,7 @@ class Sounds implements TextToSpeech.OnInitListener {
     }
 
     void say(String text, String lang) {
+        Log.i(TAG, "say [" + lang + "] " + text + (ready ? "" : " (speech engine not ready)"));
         if (!ready || text == null || text.isEmpty()) return;
         try {
             Locale loc = Locale.forLanguageTag(lang == null ? "en-GB" : lang);
@@ -74,6 +77,7 @@ class Sounds implements TextToSpeech.OnInitListener {
     /** count short tones at hz, 0.22 s apart, like the web version. */
     void beep(int count, double hz) {
         final int n = Math.max(1, Math.min(count, 5));
+        Log.i(TAG, "beep " + n + " x " + Math.round(hz) + " Hz");
         new Thread(() -> {
             int step = (int) (RATE * 0.22), len = (int) (RATE * 0.16), total = step * (n - 1) + len;
             short[] pcm = new short[total];
