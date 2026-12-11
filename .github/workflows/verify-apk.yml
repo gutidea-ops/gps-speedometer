@@ -1,0 +1,27 @@
+name: Check Android app signature
+
+# Checks the signed APK in download/ with Android's own tools (apksigner, zipalign, aapt2).
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "download/*.apk"
+      - ".github/workflows/verify-apk.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1); echo "build-tools: $BT"
+          APK=download/gps-speedometer.apk
+          "$BT/apksigner" verify --verbose --print-certs "$APK"
+          "$BT/zipalign" -c 4 "$APK" && echo "aligned"
+          "$BT/aapt2" dump badging "$APK" | head -6

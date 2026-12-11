@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.gutidea.gpsspeedometer",
+      "sha256_cert_fingerprints": [
+        "8C:F8:B5:04:77:28:DD:9C:AD:1D:3B:FA:CC:DC:D2:E6:93:39:27:73:B4:74:A2:10:5E:3C:6B:7C:39:F1:AC:F2"
+      ]
+    }
+  }
+]

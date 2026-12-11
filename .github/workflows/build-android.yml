@@ -1,0 +1,59 @@
+name: Build Android app
+
+# Builds the Android app (a Trusted Web Activity around the live site) WITHOUT signing it, aligns it,
+# and puts it on the android-build branch (one commit, replaced each time). It's signed outside
+# GitHub with the owner's private key (never stored in this public repo, see scripts/sign_apk.py),
+# then committed as download/gps-speedometer.apk, which "Check Android app signature" verifies.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "android/**"
+      - ".github/workflows/build-android.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Build unsigned release APK
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+        run: gradle -p android assembleRelease --no-daemon --stacktrace
+
+      - name: Align and check
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1); echo "build-tools: $BT"
+          mkdir -p out
+          "$BT/zipalign" -f 4 android/app/build/outputs/apk/release/app-release-unsigned.apk out/app-release-unsigned.apk
+          "$BT/zipalign" -c 4 out/app-release-unsigned.apk && echo "aligned"
+          "$BT/aapt2" dump badging out/app-release-unsigned.apk | head -4
+          echo "${{ github.run_number }}" > out/VERSION
+          ls -la out
+
+      - name: Publish on the android-build branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd out
+          git init -q -b android-build
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Unsigned Android app, build ${{ github.run_number }}"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" android-build

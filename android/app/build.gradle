@@ -1,0 +1,34 @@
+// Android app for GPS Speedometer: a Trusted Web Activity that opens https://gps-speedometer.onrender.com
+// full screen in Chrome (no browser bar once the site's .well-known/assetlinks.json matches the signing key).
+// Built unsigned by .github/workflows/build-android.yml; signed outside GitHub with the owner's key.
+plugins {
+    id 'com.android.application'
+}
+
+def run = (System.getenv('VERSION_CODE') ?: '1') as int
+
+android {
+    namespace 'com.gutidea.gpsspeedometer'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.gutidea.gpsspeedometer'
+        minSdk 24          // Android 7.0+, so the v2 APK signature alone is enough
+        targetSdk 35
+        versionCode run
+        versionName "1.0.${run}"
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+}
