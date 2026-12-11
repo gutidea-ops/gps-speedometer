@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Tachimetro GPS</string>
+    <string name="channel_name">Guida</string>
+    <string name="notif_text">Velocità e avvisi autovelox attivi. Tocca per aprire.</string>
+    <string name="stop">Ferma</string>
+    <string name="offline">Nessuna connessione. Al primo avvio l\'app ha bisogno di internet.</string>
+    <string name="retry">Riprova</string>
 </resources>

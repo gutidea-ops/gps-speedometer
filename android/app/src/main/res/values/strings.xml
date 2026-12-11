@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">GPS Speedometer</string>
-    <string name="asset_statements" translatable="false">[{\"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://gps-speedometer.onrender.com\"}}]</string>
+    <string name="channel_name">Driving</string>
+    <string name="notif_text">Speed and camera alerts are on. Tap to open.</string>
+    <string name="stop">Stop</string>
+    <string name="offline">No connection. The app needs the internet the first time it opens.</string>
+    <string name="retry">Try again</string>
 </resources>

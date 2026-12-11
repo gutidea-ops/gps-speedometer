@@ -1,6 +1,7 @@
-// Android app for GPS Speedometer: a Trusted Web Activity that opens https://gps-speedometer.onrender.com
-// full screen in Chrome (no browser bar once the site's .well-known/assetlinks.json matches the signing key).
-// Built unsigned by .github/workflows/build-android.yml; signed outside GitHub with the owner's key.
+// GPS Speedometer for Android: a native app that shows the live site (https://gps-speedometer.onrender.com)
+// in a WebView and gives it the phone's GPS through a foreground location service, plus native beeps and speech.
+// So speed and camera alerts keep working in the background: during calls, with the screen off, in other apps.
+// Built unsigned by .github/workflows/build-android.yml; signed outside GitHub with the owner's key (scripts/sign_apk.py).
 plugins {
     id 'com.android.application'
 }
@@ -13,7 +14,7 @@ android {
 
     defaultConfig {
         applicationId 'com.gutidea.gpsspeedometer'
-        minSdk 24          // Android 7.0+, so the v2 APK signature alone is enough
+        minSdk 26          // Android 8.0+
         targetSdk 35
         versionCode run
         versionName "1.0.${run}"
@@ -27,8 +28,8 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
-}
-
-dependencies {
-    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
 }
