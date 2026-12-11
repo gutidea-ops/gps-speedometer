@@ -92,7 +92,7 @@ Every time the app opens it shows a pop-up saying it's a free app and that we ac
 ## Data files
 
 - `data/police-scotland-sites.json` and `data/police-scotland-average.json`: the raw files from safetycameras.gov.scot.
-- `data/cameras-uk.json` and `data/cameras-it.json`: rest-of-UK (limits in mph) and Italian (limits in km/h) cameras built by `scripts/refresh_osm.py`: `[name, region, "", lat, lon, type F/A/R/M, limit, 0, sources (O=OpenStreetMap, S=Surrey, L=Leeds, T=TfL), limit origin (r = from the road)]`, plus per-source stats.
+- `data/cameras-uk.json` and `data/cameras-it.json`: rest-of-UK (limits in mph) and Italian (limits in km/h) cameras built by `scripts/refresh_osm.py`: `[name, region, "", lat, lon, type F/A/R/D/M (D = red light and speed, e.g. Surrey "combined" sites), limit, 0, sources (O=OpenStreetMap, S=Surrey, L=Leeds, T=TfL), limit origin (r = from the road)]`, plus per-source stats.
 - `data/cameras.json`: the Scottish list the app uses, `[name, unit, local authority, lat, lon, type F/M/R/D, limit, dormant]`. The same data is embedded in `index.html`.
 
 ## Weekly refresh
@@ -101,7 +101,7 @@ A GitHub Action (`.github/workflows/refresh-cameras.yml`) runs every Monday at 0
 
 - If the camera list changed, the commit says so and the run log lists the cameras added or removed.
 - If nothing changed, it still makes a small "checked" commit, which also stops GitHub pausing the schedule after 60 quiet days.
-- If the download fails or looks wrong (fewer than 200 cameras, unknown camera types, coordinates outside Scotland), the run fails, nothing is changed and GitHub emails you.
+- If the download fails or looks wrong (fewer than 200 cameras, unknown camera types, coordinates outside Scotland), the Scottish list is left unchanged and the run shows a warning; the rest of the UK and Italy are still refreshed. (The Police Scotland site was offline on 11 December 2026, with both files returning 404.)
 - If the average speed routes change, it opens an issue, because those zones are drawn by hand in `index.html`.
 
 - It then runs `scripts/refresh_osm.py` for the rest of the UK and Italy. If the OpenStreetMap servers are busy it keeps last week's list for that region; if a council or TfL source fails, that source is skipped.
