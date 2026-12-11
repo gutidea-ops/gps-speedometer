@@ -68,20 +68,23 @@ small{font-size:.5em;color:var(--dim);font-weight:500;margin-left:.25em}
 <style>
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px max(4vw,16px) 0;max-width:1100px;margin:0 auto}
 .top h1{font-size:20px;font-weight:600;margin:0;display:flex;align-items:center;gap:8px;min-height:52px}
-/* Speed limit of the road you're on, in place of the title when it's known */
+/* Speed limit of the road you're on, in place of the title; dashes while it isn't known */
+.vh{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .rsign{width:52px;height:52px;border-radius:50%;background:#fff;border:6px solid #e01b1b;display:grid;place-content:center;color:#111;font:700 23px/1 "Barlow Semi Condensed",sans-serif;flex:none;transition:background .2s,color .2s}
 .rsign.n3{font-size:19px;letter-spacing:-.02em}
+.rsign.unk{color:#8a8f96;letter-spacing:.04em}
 .rsign.est{outline:2px dashed var(--dim);outline-offset:2px;margin:0 4px} /* estimated from the type of road */
 .rsign.over{background:var(--red);color:#fff}
 .runit{font-size:14px;color:var(--dim);font-weight:500}
 html.night .rsign{background:#bdb6a8;border-color:#b3261e}
+html.night .rsign.unk{color:#6f6a60}
 html.night .rsign.over{background:#3a0d09;color:#ffd0c8;border-color:#e0392b}
 .seg{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px}
 .seg button{border:0;background:none;min-width:68px;min-height:44px;border-radius:999px;font-weight:600;font-size:17px;color:var(--dim)}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 </style>
 <header class="top">
-  <h1><span id="ttl" data-t="title">Speedometer</span><span class="rsign num" id="rsign" role="img" hidden></span><span class="runit" id="runit" hidden></span></h1>
+  <h1><span class="vh" id="ttl" data-t="title">Speedometer</span><span class="rsign num unk" id="rsign" role="img" aria-label="Speed limit not known">––</span><span class="runit" id="runit" hidden></span></h1>
   <div class="seg" role="group" aria-label="Speed units" data-ta="units">
     <button id="u-mph" aria-pressed="true">mph</button>
     <button id="u-kmh" aria-pressed="false">km/h</button>
@@ -358,7 +361,7 @@ const L10N={
     nogeo:'This browser has no access to GPS.',https:'GPS only works when this page is opened from an https:// address.',notallowed:'This page is not allowed to read your location here.',
     sayzone:n=>`Average speed zone, ${n.replace('–','to')}`,sayNsl:', national speed limit',sayMph:l=>`, ${l} limit`,sayKmh:l=>`, ${l} kilometre an hour limit`,
     src:{O:'OpenStreetMap',S:'Surrey County Council',L:'Leeds City Council',T:'TfL 2019 list'},voice:'en-GB',locale:'en-GB',
-    limaria:(n,u,e)=>`Speed limit ${n} ${u}${e?', estimated from the type of road':''}`},
+    limaria:(n,u,e)=>`Speed limit ${n} ${u}${e?', estimated from the type of road':''}`,limunk:'Speed limit not known'},
   it:{title:'Tachimetro',doc:'Tachimetro GPS',units:'Unità di velocità',langaria:'Lingua',zone:'Zona a velocità media',youravg:'La tua media',
     press:'Premi Avvia per iniziare',top:'Velocità max',avg:'Media',dist:'Distanza',time:'Tempo di viaggio',start:'Avvia',stop:'Ferma',reset:'Azzera',
     alerts_h:'Avvisi autovelox',c_alerts:'Avvisi',c_beep:'Bip',c_voice:'Voce',
@@ -377,7 +380,7 @@ const L10N={
     nogeo:'Questo browser non ha accesso al GPS.',https:'Il GPS funziona solo se la pagina è aperta da un indirizzo https://.',notallowed:'Questa pagina non può leggere la tua posizione qui.',
     sayzone:n=>`Zona a velocità media, ${n}`,sayNsl:', limite nazionale',sayMph:l=>`, limite ${l} miglia orarie`,sayKmh:l=>`, limite ${l}`,
     src:{O:'OpenStreetMap',S:'Surrey County Council',L:'Leeds City Council',T:'elenco TfL 2019'},voice:'it-IT',locale:'it-IT',
-    limaria:(n,u,e)=>`Limite di velocità ${n} ${u}${e?', stimato dal tipo di strada':''}`}
+    limaria:(n,u,e)=>`Limite di velocità ${n} ${u}${e?', stimato dal tipo di strada':''}`,limunk:'Limite di velocità non noto'}
 };
 let lang='en';
 {const sv=(()=>{try{return localStorage.getItem('spd-lang')}catch(e){return null}})();lang=L10N[sv]?sv:((navigator.language||'').toLowerCase().startsWith('it')?'it':'en')}
@@ -746,8 +749,10 @@ function limAt(lat,lon,v,acc){
 }
 function limShow(r){
   const s=$('rsign'),un=$('runit'),on=!!(r&&r.l);
-  $('ttl').hidden=on;s.hidden=!on;
-  if(!on){un.hidden=true;$('spd').classList.remove('olim');return}
+  if(!on){ // limit not known: the sign stays, with dashes
+    s.textContent='––';s.className='rsign num unk';s.setAttribute('aria-label',T('limunk'));
+    un.hidden=true;$('spd').classList.remove('olim');return;
+  }
   const uu=r.u==='kmh'?'km/h':'mph';
   s.textContent=r.l;s.className='rsign num'+(r.l>99?' n3':'')+(r.e?' est':'');
   s.setAttribute('aria-label',T('limaria')(r.l,uu,r.e));
