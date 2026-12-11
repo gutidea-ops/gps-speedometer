@@ -60,6 +60,23 @@ The top of the screen shows a road sign with the limit of the road you're on, in
 - **Matching**: the app downloads the square it's in (and the next one within 700 m of an edge), and picks the road within 16-40 m (by GPS accuracy) that runs the way you're heading (within 45°), using the right limit for your direction on roads with a different limit each way. A new limit has to show on two fixes in a row before the sign changes, and the sign stays for up to 8 seconds if the road is lost for a moment. Stopped, it keeps the last limit. Squares are cached on the phone (Cache Storage) and cleared when a new weekly map comes out.
 - **Display**: the limit in the road's own units (mph in the UK, km/h in Italy), with the unit written next to it if the speedometer uses the other one. Estimated limits get a dashed grey ring. Over the limit, the sign and the speed turn red (posted limits only).
 
+## Android app
+
+`download/gps-speedometer.apk` (linked from the information page). A native app, package `com.gutidea.gpsspeedometer`, Android 8.0+, about 115 KB, no libraries:
+
+- **MainActivity** shows the live site in a WebView (so data updates need no new APK), keeps the screen on, keeps the page's renderer at important priority so it runs in the background, opens other sites in the browser, and Back moves the app to the background.
+- **LocationService** is a foreground service (type location) with GPS fixes every second and an ongoing notification with Stop (closes the app). Only "while using the app" location is needed: the service is started from the foreground.
+- **Sounds**: beeps (AudioTrack) and speech (TextToSpeech) on the navigation-guidance audio channel, ducking music.
+- **index.html** detects the app (`window.AndroidApp`): `navigator.geolocation` is replaced by one fed by the service, and `beep()` / `say()` use the phone. Browsers are unchanged.
+
+Build and release:
+
+1. Push to `android/**` (or run "Build Android app"): GitHub Actions builds the release APK unsigned plus a debug APK, and runs `android/test/emulator_test.py` on an API 34 emulator: GPS along three Great Western Road cameras with the app on screen, after Home, and during an answered call, checking the alert, speech and beep each time. The aligned unsigned APK, screenshots and results go to the `android-build` branch.
+2. Sign it outside GitHub (the key must never be in this public repo): `APK_KEY_PASSWORD=… python3 scripts/sign_apk.py sign app-release-unsigned.apk download/gps-speedometer.apk gps-speedometer-release.p12`. The script implements APK Signature Scheme v2 in Python because Android's build tools aren't always available where the key is.
+3. Commit `download/gps-speedometer.apk`: "Check Android app signature" runs Android's `apksigner verify`.
+
+Android only installs an update signed with the same key (certificate SHA-256 `8C:F8:B5:04:77:28:DD:9C:AD:1D:3B:FA:CC:DC:D2:E6:93:39:27:73:B4:74:A2:10:5E:3C:6B:7C:39:F1:AC:F2`). Keep the keystore and its password safe.
+
 ## Night mode
 
 Night mode (Auto / On / Off, in Settings) turns the background black and dims the text to a warm tone, so the screen doesn't dazzle at night. Big bright fills go: the Start button and the pop-up button become outlined, and the speed limit sign is dimmed. The speeding alert becomes a deep red pulse with a bright red border instead of a full red flash.
