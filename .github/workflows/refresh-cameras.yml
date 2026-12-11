@@ -30,9 +30,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # If the Police Scotland site is down (it was on 11 Dec 2026: files 404), keep last week's Scottish list and
+      # still refresh the rest of the UK and Italy.
       - name: Scotland - download and rebuild the Police Scotland list
         id: refresh
+        continue-on-error: true
         run: python3 scripts/refresh.py
+
+      - name: Note if Police Scotland was unavailable
+        if: steps.refresh.outcome == 'failure'
+        run: echo "::warning::Police Scotland camera data couldn't be downloaded; the app keeps last week's Scottish cameras."
 
       - name: Install PDF reader for the TfL camera list
         run: sudo apt-get install -y -qq poppler-utils >/dev/null || echo "::warning::poppler-utils not installed; the TfL list will be skipped"

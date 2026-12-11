@@ -74,7 +74,7 @@ REGIONS = [
 
 TYPE_BY_ENFORCEMENT = {"average_speed": "A", "traffic_signals": "R", "maxspeed": "F"}
 DEFAULT_NAME = {"F": "Speed camera", "A": "Average speed camera", "R": "Red light camera", "M": "Mobile camera site"}
-RANK = {"A": 4, "R": 3, "F": 2, "M": 1}
+RANK = {"A": 5, "D": 4, "R": 3, "F": 2, "M": 1}
 
 UK_LIMITS = {10, 15, 20, 30, 40, 50, 60, 70}
 IT_LIMITS = {10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 130, 150}
@@ -338,7 +338,8 @@ def kind_from_text(text, default="F"):
     if "average" in t or "specs" in t or "avg" in t:
         return "A"
     if "red" in t:
-        return "R"
+        # "Combined speed and red light violation housings" (Surrey), "Red light / speed" (TfL): both
+        return "D" if ("speed" in t or "combined" in t or "dual" in t) else "R"
     if "mobile" in t:
         return "M"
     return default
